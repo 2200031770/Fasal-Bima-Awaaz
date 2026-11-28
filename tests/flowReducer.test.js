@@ -61,7 +61,7 @@ describe('flowReducer', () => {
     expect(state.answers.damageType).toBeNull();
   });
 
-  it('switches to typed mode after 2 failed attempts on a question', () => {
+  it('switches to typed mode after 3 failed attempts on a question', () => {
     let state = createInitialState('en');
     state = flowReducer(state, { type: 'SELECT_LANGUAGE', languageCode: 'en' });
 
@@ -71,6 +71,11 @@ describe('flowReducer', () => {
 
     state = flowReducer(state, { type: 'FAIL_ATTEMPT' });
     expect(state.failures.damageType).toBe(2);
+    // Not yet forced to typed mode — farmers get 3 tries
+    expect(state.typedMode.damageType).toBe(false);
+
+    state = flowReducer(state, { type: 'FAIL_ATTEMPT' });
+    expect(state.failures.damageType).toBe(3);
     expect(state.typedMode.damageType).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { LANGUAGES, FULL_LANGUAGES, BETA_LANGUAGES, collectContentWords } from '../src/config/languages.js';
+import { LANGUAGES, ALL_LANGUAGES, FULL_LANGUAGES, BETA_LANGUAGES, collectContentWords } from '../src/config/languages.js';
 import { PMFBY_RULES } from '../src/config/rules.js';
 import { normalize, parseDamage, parseWhen, parseCrop, parsePlot } from '../src/lib/parse.js';
 
@@ -14,14 +14,20 @@ const REQUIRED_QUESTIONS = [
   'bankLast4',
 ];
 
+const ALL_LANG_CODES = ['te', 'hi', 'en', 'ta', 'kn', 'mr', 'bn', 'gu', 'ml', 'pa'];
+
 describe('languages config', () => {
-  it('defines Telugu, Hindi, and English as full languages and 7 beta languages', () => {
-    expect(FULL_LANGUAGES.map((l) => l.code)).toEqual(['te', 'hi', 'en']);
-    expect(BETA_LANGUAGES.map((l) => l.code)).toEqual(['ta', 'kn', 'mr', 'bn', 'gu', 'ml', 'pa']);
+  it('defines all 10 languages as full (no beta)', () => {
+    expect(ALL_LANGUAGES.map((l) => l.code).sort()).toEqual([...ALL_LANG_CODES].sort());
+    expect(FULL_LANGUAGES.length).toBe(10);
+    expect(BETA_LANGUAGES.length).toBe(0);
+    for (const lang of ALL_LANGUAGES) {
+      expect(lang.status).toBe('full');
+    }
   });
 
-  it('has every required key for all full languages', () => {
-    for (const lang of FULL_LANGUAGES) {
+  it('has every required key for all languages', () => {
+    for (const lang of ALL_LANGUAGES) {
       expect(lang.code).toBeTruthy();
       expect(lang.name).toBeTruthy();
       expect(lang.englishName).toBeTruthy();

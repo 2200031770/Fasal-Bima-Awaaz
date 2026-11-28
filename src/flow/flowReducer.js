@@ -162,7 +162,7 @@ export function flowReducer(state, action) {
         },
         typedMode: {
           ...state.typedMode,
-          [key]: count >= 2 ? true : Boolean(state.typedMode[key]),
+          [key]: count >= 3 ? true : Boolean(state.typedMode[key]),
         },
       };
     }

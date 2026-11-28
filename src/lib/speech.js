@@ -182,7 +182,7 @@ export function stopListening() {
  * cannot fully control browser speech segmentation.
  */
 export function listen(speechCode, options = {}) {
-  const { silenceMs = 5000, maxMs = 15000, onInterim, onListeningChange } = options;
+  const { silenceMs = 7000, maxMs = 20000, onInterim, onListeningChange } = options;
 
   if (!isRecognitionSupported()) {
     return Promise.resolve({ transcript: '', confidence: 0, error: 'unsupported' });
@@ -199,7 +199,7 @@ export function listen(speechCode, options = {}) {
   return new Promise((resolve) => {
     let settled = false;
     let restarts = 0;
-    const maxRestarts = 2;
+    const maxRestarts = 3;
     const startedAt = Date.now();
     let lastInterim = '';
     let silenceTimer = null;

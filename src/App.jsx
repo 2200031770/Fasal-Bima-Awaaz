@@ -41,9 +41,7 @@ export default function App() {
   const navigateHash = (nextHash) => {
     stopListening();
     stopSpeaking();
-    if (typeof window !== 'undefined') {
-      window.location.hash = nextHash;
-    }
+    if (typeof window !== 'undefined') window.location.hash = nextHash;
     setHash(nextHash);
   };
 
@@ -51,10 +49,8 @@ export default function App() {
     const chosen = getLanguage(code);
     saveLanguagePreference(chosen.code);
     dispatch({ type: 'SELECT_LANGUAGE', languageCode: chosen.code });
-    if (hash) {
-      navigateHash('');
-    }
-    // User tap on language button satisfies browser speech gesture requirement.
+    if (hash) navigateHash('');
+    // User tap satisfies browser speech gesture requirement.
     greetingPromiseRef.current = speak(chosen.greeting, chosen.speechCode);
   };
 
@@ -86,17 +82,32 @@ export default function App() {
     navigateHash('');
   };
 
-  const showLanguageButton = hash !== '' || state.step !== 'language';
+  // On the language screen: show a full-screen picker with no header clutter.
+  const onLanguageScreen = state.step === 'language' && hash === '';
 
   return (
     <div className="min-h-screen bg-stone-50 text-stone-950">
-      <div className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-between px-4 py-4">
-        <div className="space-y-4">
-          <header className="flex items-center justify-between gap-3 border-b-2 border-stone-300 pb-3">
+      <div className="mx-auto flex min-h-screen w-full max-w-md flex-col px-4 py-4">
+
+        {/* ── Header (hidden on language screen for cleaner full-screen feel) ── */}
+        {!onLanguageScreen ? (
+          <header className="flex items-center justify-between gap-3 border-b-2 border-stone-200 pb-3 mb-4">
             <h1 className="text-2xl font-extrabold tracking-tight text-emerald-900">
-              {lang.ui.appName}
+              🌾 {lang.ui.appName}
             </h1>
-            {showLanguageButton ? (
+            <div className="flex items-center gap-2">
+              {/* Demo report shortcut (small, secondary) */}
+              {state.step !== 'summary' ? (
+                <button
+                  type="button"
+                  onClick={handleTryDemo}
+                  className="min-h-[44px] rounded-xl border-2 border-stone-300 bg-white px-3 py-1 text-lg font-medium text-stone-700 hover:bg-stone-100"
+                  title={lang.ui.tryDemo}
+                >
+                  🗒
+                </button>
+              ) : null}
+              {/* Change language / home button */}
               <button
                 type="button"
                 onClick={() => {
@@ -105,57 +116,77 @@ export default function App() {
                   navigateHash('');
                   dispatch({ type: 'RESET', languageCode: state.languageCode });
                 }}
-                className="min-h-[56px] shrink-0 rounded-xl border-2 border-stone-700 bg-white px-4 py-2 text-xl font-semibold text-stone-950 hover:bg-stone-100"
+                className="min-h-[44px] rounded-xl border-2 border-stone-300 bg-white px-3 py-1 text-lg font-medium text-stone-700 hover:bg-stone-100"
+                title={lang.ui.changeLanguage}
               >
-                {lang.ui.changeLanguage}
+                🌐
               </button>
-            ) : null}
+            </div>
           </header>
+        ) : null}
 
+        {/* One disclaimer banner — only on question/summary screens */}
+        {!onLanguageScreen ? (
           <Banner tone="disclaimer">{lang.ui.disclaimer}</Banner>
+        ) : null}
 
-          {state.isDemo && hash === '' && state.step === 'summary' ? (
-            <Banner tone="demo">{lang.ui.demoBanner}</Banner>
-          ) : null}
+        {/* Demo mode notice */}
+        {state.isDemo && hash === '' && state.step === 'summary' ? (
+          <Banner tone="demo">{lang.ui.demoBanner}</Banner>
+        ) : null}
 
-          <main className="space-y-4">
-            {hash === '#/check' ? (
-              <VoiceCheckScreen lang={lang} onBackHome={() => navigateHash('')} />
-            ) : hash === '#/reports' ? (
-              <ReportsScreen
-                lang={lang}
-                onOpenReport={handleOpenSavedReport}
-                onBackHome={() => navigateHash('')}
-              />
-            ) : state.step === 'language' ? (
-              <LanguageScreen
-                currentLang={lang}
-                onSelectLanguage={handleSelectLanguage}
-                onTryDemo={handleTryDemo}
-                onNavigateHash={navigateHash}
-              />
-            ) : state.step === 'question' ? (
-              <QuestionScreen
-                state={state}
-                lang={lang}
-                dispatch={dispatch}
-                greetingPromiseRef={greetingPromiseRef}
-              />
-            ) : (
-              <SummaryScreen
-                state={state}
-                lang={lang}
-                dispatch={dispatch}
-                onStartNew={() => dispatch({ type: 'RESET', languageCode: state.languageCode })}
-                onOpenReports={() => navigateHash('#/reports')}
-              />
-            )}
-          </main>
-        </div>
+        {/* ── Main content ── */}
+        <main className="mt-4 flex-1">
+          {hash === '#/check' ? (
+            <VoiceCheckScreen lang={lang} onBackHome={() => navigateHash('')} />
+          ) : hash === '#/reports' ? (
+            <ReportsScreen
+              lang={lang}
+              onOpenReport={handleOpenSavedReport}
+              onBackHome={() => navigateHash('')}
+            />
+          ) : state.step === 'language' ? (
+            <LanguageScreen
+              currentLang={lang}
+              onSelectLanguage={handleSelectLanguage}
+            />
+          ) : state.step === 'question' ? (
+            <QuestionScreen
+              state={state}
+              lang={lang}
+              dispatch={dispatch}
+              greetingPromiseRef={greetingPromiseRef}
+            />
+          ) : (
+            <SummaryScreen
+              state={state}
+              lang={lang}
+              dispatch={dispatch}
+              onStartNew={() => dispatch({ type: 'RESET', languageCode: state.languageCode })}
+              onOpenReports={() => navigateHash('#/reports')}
+            />
+          )}
+        </main>
 
-        <footer className="mt-6 pt-4">
-          <Banner tone="disclaimer">{lang.ui.disclaimer}</Banner>
-        </footer>
+        {/* Footer: voice-check + reports links, always visible */}
+        {!onLanguageScreen ? (
+          <footer className="mt-6 flex gap-3 border-t-2 border-stone-200 pt-3 text-lg">
+            <a
+              href="#/check"
+              onClick={(e) => { e.preventDefault(); navigateHash('#/check'); }}
+              className="flex-1 text-center min-h-[44px] flex items-center justify-center rounded-xl border-2 border-stone-200 bg-white py-2 font-medium text-stone-600 hover:bg-stone-100"
+            >
+              🎤 {lang.ui.voiceCheckLink}
+            </a>
+            <a
+              href="#/reports"
+              onClick={(e) => { e.preventDefault(); navigateHash('#/reports'); }}
+              className="flex-1 text-center min-h-[44px] flex items-center justify-center rounded-xl border-2 border-stone-200 bg-white py-2 font-medium text-stone-600 hover:bg-stone-100"
+            >
+              📋 {lang.ui.myReportsLink}
+            </a>
+          </footer>
+        ) : null}
       </div>
     </div>
   );
