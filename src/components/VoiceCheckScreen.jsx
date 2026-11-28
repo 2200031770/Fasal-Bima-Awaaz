@@ -111,7 +111,7 @@ export default function VoiceCheckScreen({ lang, onBackHome }) {
       </section>
 
       <section className="rounded-2xl border-2 border-stone-300 bg-white p-4 space-y-4">
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {FULL_LANGUAGES.map((item) => (
             <button
               key={item.code}

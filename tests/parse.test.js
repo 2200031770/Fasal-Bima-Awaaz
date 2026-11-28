@@ -129,9 +129,14 @@ describe('applySelfCorrection', () => {
 });
 
 describe('toDigits', () => {
-  it('converts Devanagari and Telugu numerals', () => {
+  it('converts Devanagari, Telugu, and other Indian script numerals', () => {
     expect(toDigits('९८७६५४३२१०', hiFixture)).toBe('9876543210');
     expect(toDigits('౧౪౨/౩', teFixture)).toBe('1423');
+    expect(toDigits('১২৩৪', hiFixture)).toBe('1234'); // Bengali
+    expect(toDigits('૧૨૩૪', hiFixture)).toBe('1234'); // Gujarati
+    expect(toDigits('೧೨೩೪', hiFixture)).toBe('1234'); // Kannada
+    expect(toDigits('൧൨൩൪', hiFixture)).toBe('1234'); // Malayalam
+    expect(toDigits('੧੨੩੪', hiFixture)).toBe('1234'); // Gurmukhi
   });
 
   it('converts English and native digit words plus double/triple', () => {
@@ -195,9 +200,10 @@ describe('parseCrop', () => {
 });
 
 describe('parsePhone and parseLast4', () => {
-  it('validates phone numbers and strips leading 91 on 12-digit inputs', () => {
+  it('validates phone numbers and strips leading 91 or 0 on Indian inputs', () => {
     expect(parsePhone('9876543210', teFixture)).toEqual({ value: '9876543210', valid: true });
     expect(parsePhone('91 9876543210', teFixture)).toEqual({ value: '9876543210', valid: true });
+    expect(parsePhone('09876543210', teFixture)).toEqual({ value: '9876543210', valid: true });
     expect(parsePhone('987654321', teFixture)).toEqual({ value: '987654321', valid: false });
     expect(parsePhone('5876543210', teFixture)).toEqual({ value: '5876543210', valid: false });
   });

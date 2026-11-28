@@ -19,12 +19,12 @@ Evidence (see Sources at the end):
 
 ## What it does
 
-1. The farmer picks a language (Telugu, Hindi or English work fully; other Indian languages are listed as Beta).
+1. The farmer picks any of the 10 supported Indian languages (Telugu, Hindi, English, Marathi, Tamil, Kannada, Bengali, Gujarati, Malayalam, Punjabi — all enabled with full UI and parser word lists).
 2. The app asks eight questions, one at a time, out loud: what happened, when, crop, plot or survey number, policy or application number, mobile number, bank name, last four digits of the account.
-3. The farmer taps the microphone and speaks. The app removes filler sounds (um, uh, matlab, ante), shows what it understood in large text, reads it back, and asks him to confirm.
+3. The farmer taps the microphone and speaks. The app removes filler sounds (um, uh, matlab, ante), handles self-corrections, shows what it understood in large text, reads it back, and asks them to confirm.
 4. A 72-hour countdown stays on screen.
-5. A summary screen shows everything, a script to read when he calls, and the official ways to report (Crop Insurance app, toll-free 14447, bank branch, agriculture office).
-6. Typing is always available if speech fails.
+5. A summary screen puts the toll-free 14447 call button and spoken call script first, alongside official ways to report (Crop Insurance app, toll-free 14447, bank branch, agriculture office).
+6. Tap-friendly quick choices and typing are always available as a fallback if speech fails.
 
 ## What it does NOT do
 
@@ -62,14 +62,22 @@ Open `/#/check` (Voice check) to see what your device supports before using the 
 
 ## Language support
 
-| Language | Recognition | Speaking voice | Tested on (device, date) |
-|---|---|---|---|
-| Telugu (te-IN) | to be filled after testing | to be filled | |
-| Hindi (hi-IN) | to be filled after testing | to be filled | |
-| English (en-IN) | to be filled after testing | to be filled | |
-| Tamil, Kannada, Marathi, Bengali, Gujarati, Malayalam, Punjabi | Beta, not verified | not verified | |
+All 10 languages below have full native UI strings, questions, digit words, crops, and damage/time parsers enabled:
 
-Speech models often struggle with Indian languages, so Beta languages show a notice that typing is recommended.
+| Language | Recognition code | Notes |
+|---|---|---|
+| Telugu (`te-IN`) | `te-IN` | Draft native strings; pending field test with farmers |
+| Hindi (`hi-IN`) | `hi-IN` | Draft native strings; pending field test with farmers |
+| English (`en-IN`) | `en-IN` | Full UI and parser |
+| Marathi (`mr-IN`) | `mr-IN` | Full UI + English parser fallbacks |
+| Tamil (`ta-IN`) | `ta-IN` | Full UI + colloquial spoken digit words + English fallbacks |
+| Kannada (`kn-IN`) | `kn-IN` | Full UI + English parser fallbacks |
+| Bengali (`bn-IN`) | `bn-IN` | Full UI + English parser fallbacks |
+| Gujarati (`gu-IN`) | `gu-IN` | Full UI + English parser fallbacks |
+| Malayalam (`ml-IN`) | `ml-IN` | Full UI + English parser fallbacks |
+| Punjabi (`pa-IN`) | `pa-IN` | Full UI + English parser fallbacks |
+
+Speech recognition accuracy in the browser depends on the user's device, Chrome speech service, and background noise; quick-pick cards and typing fallback are built in.
 
 ## Privacy
 
@@ -93,8 +101,8 @@ Dockerfile, docker-compose.yml, nginx.conf
 
 ## Known limitations
 
-- Telugu and Hindi wording is a draft and needs a native-speaker check.
-- Browser speech recognition may end a session early on a long pause; the app restarts it up to two times.
+- Native wording across languages is a draft and needs native-speaker review and real-field voice testing on basic Android phones.
+- Browser speech recognition may end a session early on a long pause; the app restarts it up to three times within the silence window.
 - Rules differ by state and change over time. Verify on the official PMFBY website before relying on any number or rule.
 - Prototype only: the full version is planned for the finale.
 

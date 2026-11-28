@@ -72,14 +72,28 @@ describe('languages config', () => {
     }
   });
 
-  it('parses real Telugu, Hindi, and English demo sentences accurately', () => {
+  it('parses real sentences and inflections across all 10 languages accurately', () => {
     expect(parseDamage('Vadagallu padi panta paadaipoyindi', LANGUAGES.te)).toBe('hail');
+    expect(parseDamage('వరదలు వచ్చాయి', LANGUAGES.te)).toBe('flood');
     expect(parseDamage('Ola girne se fasal kharab ho gayi', LANGUAGES.hi)).toBe('hail');
+    expect(parseDamage('गारपीट झाली', LANGUAGES.mr)).toBe('hail');
+    expect(parseDamage('கல் மழை பெய்தது', LANGUAGES.ta)).toBe('hail');
+    expect(parseDamage('ಭೂಕುಸಿತ ಆಯಿತು', LANGUAGES.kn)).toBe('landslide');
+    expect(parseDamage('শিলাবৃষ্টি হয়েছে', LANGUAGES.bn)).toBe('hail');
+    expect(parseDamage('કરા પડ્યા', LANGUAGES.gu)).toBe('hail');
+    expect(parseDamage('ആലിപ്പഴം വീണു', LANGUAGES.ml)).toBe('hail');
+    expect(parseDamage('ਗੜੇਮਾਰੀ ਹੋਈ', LANGUAGES.pa)).toBe('hail');
     expect(parseWhen('um... ninna raatri', LANGUAGES.te)).toEqual({ dayOffset: 1, hour: 22 });
     expect(parseWhen('uh... kal raat', LANGUAGES.hi)).toEqual({ dayOffset: 1, hour: 22 });
     expect(parseCrop('Vari', LANGUAGES.te)).toBe('Paddy');
+    expect(parseCrop('వరిపంట', LANGUAGES.te)).toBe('Paddy');
     expect(parseCrop('Dhaan', LANGUAGES.hi)).toBe('Paddy');
     expect(parsePlot('ek chaar do slash teen', LANGUAGES.hi)).toBe('142/3');
+    for (const lang of ALL_LANGUAGES) {
+      expect(lang.ui?.voiceCheckLink).toBeTruthy();
+      expect(lang.ui?.summary?.callScriptPrefix).toBeTruthy();
+      expect(lang.ui?.summary?.callHelplineButton).toContain('14447');
+    }
   });
 
   it('marks every PMFBY rule with a website verification note', () => {

@@ -100,8 +100,13 @@ export async function speak(text, speechCode) {
   }
 
   stopSpeaking();
+  const synth = window.speechSynthesis;
+  const availableCount = synth.getVoices ? synth.getVoices().length : 0;
   const voice = await getVoiceFor(speechCode);
-  if (!voice) {
+  // If browser reports loaded voices and none matches the target language, inform the UI.
+  // If getVoices() stays empty (common on some Android WebViews), still attempt speaking via utterance.lang.
+  const finalCount = synth.getVoices ? synth.getVoices().length : availableCount;
+  if (!voice && finalCount > 0) {
     return { spoken: false, reason: 'no-voice' };
   }
 
@@ -116,7 +121,9 @@ export async function speak(text, speechCode) {
 
     const utterance = new SpeechSynthesisUtterance(content);
     utterance.lang = speechCode;
-    utterance.voice = voice;
+    if (voice) {
+      utterance.voice = voice;
+    }
     utterance.rate = 0.9;
 
     utterance.onend = () => finish({ spoken: true });
@@ -178,7 +185,7 @@ export function stopListening() {
 /**
  * Start tap-to-talk speech recognition.
  * Note: Chrome's Web Speech API may end a session early on a long pause;
- * this wrapper restarts up to 2 times before silenceMs, though the app
+ * this wrapper restarts up to 3 times before silenceMs, though the app
  * cannot fully control browser speech segmentation.
  */
 export function listen(speechCode, options = {}) {

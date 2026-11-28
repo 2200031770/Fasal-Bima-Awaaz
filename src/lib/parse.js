@@ -1,6 +1,7 @@
 /**
  * Pure text normalization, filler removal, self-correction, and domain parsers.
- * All word-list matching normalizes to NFC, lowercases Latin, and compares whole words.
+ * All word-list matching normalizes to NFC, lowercases Latin, and compares whole words
+ * (with safe prefix-inflection fallback for longer native damage/crop words).
  */
 
 const ENGLISH_YES = ['yes', 'yeah', 'yep', 'ok', 'okay', 'correct', 'right', 'confirm'];
@@ -21,9 +22,54 @@ const ENGLISH_DIGIT_WORDS = {
   9: ['nine'],
 };
 
-const DOUBLE_WORDS = new Set(['double', 'डबल', 'డబుల్']);
-const TRIPLE_WORDS = new Set(['triple', 'ट्रिपल', 'ట్రిపుల్']);
-const SLASH_WORDS = new Set(['slash', 'by', 'स्लैश', 'बटा', 'बटे', 'స్లాష్', 'బై']);
+const DOUBLE_WORDS = new Set([
+  'double',
+  'डबल',
+  'డబుల్',
+  'డబల్',
+  'டபுள்',
+  'ಡಬಲ್',
+  'ডাবল',
+  'ડબલ',
+  'ഡബിൾ',
+  'ਡਬਲ',
+]);
+const TRIPLE_WORDS = new Set([
+  'triple',
+  'ट्रिपल',
+  'ట్రిపుల్',
+  'ట్రిపల్',
+  'ட்ரிபிள்',
+  'ಟ್ರಿಪಲ್',
+  'ট্রিপল',
+  'ટ્રિપલ',
+  'ട്രിപ്പിൾ',
+  'ਟ੍ਰਿਪਲ',
+]);
+const SLASH_WORDS = new Set([
+  'slash',
+  'by',
+  'over',
+  'स्लैश',
+  'बटा',
+  'बटे',
+  'बट्टा',
+  'బై',
+  'స్లాష్',
+  'బట్టా',
+  'ஸ்லாஷ்',
+  'பை',
+  'ಸ್ಲ್ಯಾಶ್',
+  'ಬೈ',
+  'স্ল্যাশ',
+  'বাই',
+  'સ્લેશ',
+  'બાય',
+  'സ്ലാഷ്',
+  'ബൈ',
+  'ਸਲੈਸ਼',
+  'ਬਟਾ',
+]);
 
 const LATIN_FILLER_PATTERNS = [/^u+h+$/i, /^u+m+$/i, /^h+m+$/i, /^a+h+$/i, /^e+r+$/i];
 
@@ -87,21 +133,37 @@ const CROP_DISPLAY = {
   wheat: 'Wheat',
   chickpea: 'Chickpea',
   mustard: 'Mustard',
+  soybean: 'Soybean',
+  onion: 'Onion',
+  tomato: 'Tomato',
+  potato: 'Potato',
+  jute: 'Jute',
+  coconut: 'Coconut',
 };
+
+const NATIVE_DIGIT_RANGES = [
+  [0x0966, 0x096f], // Devanagari (Hindi, Marathi)
+  [0x09e6, 0x09ef], // Bengali
+  [0x0a66, 0x0a6f], // Gurmukhi (Punjabi)
+  [0x0ae6, 0x0aef], // Gujarati
+  [0x0be6, 0x0bef], // Tamil
+  [0x0c66, 0x0c6f], // Telugu
+  [0x0ce6, 0x0cef], // Kannada
+  [0x0d66, 0x0d6f], // Malayalam
+];
 
 function convertNativeNumerals(str) {
   let out = '';
   for (const ch of str) {
     const code = ch.codePointAt(0);
-    // Devanagari ० (0x0966) - ९ (0x096F)
-    if (code >= 0x0966 && code <= 0x096f) {
-      out += String(code - 0x0966);
-    } else if (code >= 0x0c66 && code <= 0x0c6f) {
-      // Telugu ౦ (0x0C66) - ౯ (0x0C6F)
-      out += String(code - 0x0c66);
-    } else {
-      out += ch;
+    let converted = null;
+    for (const [start, end] of NATIVE_DIGIT_RANGES) {
+      if (code >= start && code <= end) {
+        converted = String(code - start);
+        break;
+      }
     }
+    out += converted !== null ? converted : ch;
   }
   return out;
 }
@@ -239,7 +301,7 @@ export function applySelfCorrection(text, lang) {
   return norm;
 }
 
-function matchWordList(tokens, list) {
+function matchWordList(tokens, list, allowInflectedStem = false) {
   const phrases = (list || []).map((w) => normalize(w)).filter(Boolean);
   for (const phrase of phrases) {
     const parts = phrase.split(' ');
@@ -254,11 +316,23 @@ function matchWordList(tokens, list) {
       if (ok) return true;
     }
   }
+
+  // Fallback for agglutinative/compound speech transcripts (e.g. "వరిపంట", "వరదలు").
+  if (allowInflectedStem) {
+    for (const phrase of phrases) {
+      if (phrase.includes(' ') || phrase.length < 3) continue;
+      for (const tok of tokens) {
+        if (tok.startsWith(phrase) && tok.length - phrase.length <= 6) {
+          return true;
+        }
+      }
+    }
+  }
   return false;
 }
 
 /**
- * Convert native numerals (Devanagari, Telugu), digit words, and double/triple
+ * Convert native numerals (8 Indian scripts), digit words, and double/triple
  * sequences into a string of ASCII digits only.
  */
 export function toDigits(text, lang) {
@@ -333,7 +407,7 @@ export function parseDamage(text, lang) {
 
   for (const type of ['hail', 'flood', 'landslide']) {
     const candidates = [...ENGLISH_DAMAGE[type], ...((lang?.damage && lang.damage[type]) || [])];
-    if (matchWordList(tokens, candidates)) {
+    if (matchWordList(tokens, candidates, true)) {
       return type;
     }
   }
@@ -380,7 +454,7 @@ export function parseCrop(text, lang) {
 
   for (const key of allKeys) {
     const candidates = [...(ENGLISH_CROPS[key] || []), ...((lang?.crops && lang.crops[key]) || [])];
-    if (matchWordList(tokens, candidates)) {
+    if (matchWordList(tokens, candidates, true)) {
       return CROP_DISPLAY[key] || key.charAt(0).toUpperCase() + key.slice(1);
     }
   }
@@ -395,6 +469,8 @@ export function parsePhone(text, lang) {
   let digits = toDigits(cleaned, lang);
   if (digits.length === 12 && digits.startsWith('91')) {
     digits = digits.slice(2);
+  } else if (digits.length === 11 && digits.startsWith('0')) {
+    digits = digits.slice(1);
   }
   const valid = /^[6-9]\d{9}$/.test(digits);
   return { value: digits, valid };
