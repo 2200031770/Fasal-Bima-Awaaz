@@ -261,7 +261,7 @@ export default function SummaryScreen({
             onChange={(e) => setAreaWide(e.target.checked)}
             className="h-6 w-6 accent-emerald-800"
           />
-          <span>Damage covers a whole village or area</span>
+          <span>{lang.ui.summary.areaWideLabel}</span>
         </label>
       </section>
 

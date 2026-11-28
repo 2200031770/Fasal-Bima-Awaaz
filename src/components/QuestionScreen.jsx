@@ -57,7 +57,7 @@ function formatDamageDisplay(code, lang) {
   return lang.ui.summary.damageLabels[code] || code;
 }
 
-export default function QuestionScreen({ state, lang, dispatch }) {
+export default function QuestionScreen({ state, lang, dispatch, greetingPromiseRef }) {
   const qKey = currentQuestionKey(state);
   const [listening, setListening] = useState(false);
   const [interimText, setInterimText] = useState('');
@@ -85,12 +85,23 @@ export default function QuestionScreen({ state, lang, dispatch }) {
 
     let cancelled = false;
     const text = lang.questions[qKey];
-    speak(text, lang.speechCode).then((res) => {
+    const pendingGreeting = greetingPromiseRef?.current;
+    if (greetingPromiseRef) {
+      greetingPromiseRef.current = null;
+    }
+
+    async function speakPrompt() {
+      if (pendingGreeting) {
+        await pendingGreeting;
+      }
+      if (cancelled) return;
+      const res = await speak(text, lang.speechCode);
       if (cancelled) return;
       if (!res.spoken && res.reason === 'no-voice') {
         setErrorBanner(lang.ui.errors['no-voice']);
       }
-    });
+    }
+    speakPrompt();
 
     return () => {
       cancelled = true;

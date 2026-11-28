@@ -59,6 +59,7 @@ const ENGLISH_UI = {
     stateLabel: 'State (optional)',
     statePlaceholder: 'Select state',
     stateNote: 'Rules may differ by state.',
+    areaWideLabel: 'Damage covers a whole village or area',
     readToMe: 'Read this to me',
     englishCopyTitle: 'English copy',
     callScriptTitle: 'Read this when you call',

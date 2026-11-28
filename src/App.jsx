@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { getLanguage } from './config/languages.js';
 import { createInitialState, flowReducer } from './flow/flowReducer.js';
 import { loadSavedLanguage, saveLanguagePreference } from './lib/storage.js';
@@ -17,6 +17,7 @@ function getInitialHash() {
 
 export default function App() {
   const [hash, setHash] = useState(getInitialHash);
+  const greetingPromiseRef = useRef(null);
   const [state, dispatch] = useReducer(
     flowReducer,
     undefined,
@@ -54,7 +55,7 @@ export default function App() {
       navigateHash('');
     }
     // User tap on language button satisfies browser speech gesture requirement.
-    speak(chosen.greeting, chosen.speechCode);
+    greetingPromiseRef.current = speak(chosen.greeting, chosen.speechCode);
   };
 
   const handleTryDemo = () => {
@@ -134,7 +135,12 @@ export default function App() {
                 onNavigateHash={navigateHash}
               />
             ) : state.step === 'question' ? (
-              <QuestionScreen state={state} lang={lang} dispatch={dispatch} />
+              <QuestionScreen
+                state={state}
+                lang={lang}
+                dispatch={dispatch}
+                greetingPromiseRef={greetingPromiseRef}
+              />
             ) : (
               <SummaryScreen
                 state={state}
