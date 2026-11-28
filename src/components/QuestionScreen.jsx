@@ -191,6 +191,8 @@ export default function QuestionScreen({ state, lang, dispatch, greetingPromiseR
     setErrorBanner('');
     setStatusMessage('');
     setInterimText('');
+    // Give device audio routing a moment to finish cancelling TTS before opening the mic.
+    await new Promise((r) => setTimeout(r, 120));
 
     const result = await listen(lang.speechCode, {
       onInterim: (txt) => setInterimText(txt),
@@ -228,26 +230,42 @@ export default function QuestionScreen({ state, lang, dispatch, greetingPromiseR
 
     setNoSpeechCount(0);
 
-    // Accept any non-empty transcript; Chrome confidence 0 means unknown, not low.
-    if (!result.transcript) {
+    const candidates = Array.from(
+      new Set([result.transcript, ...(result.alternatives || [])].filter(Boolean))
+    );
+    if (candidates.length === 0) {
       setStatusMessage(lang.ui.lowConfidenceNote);
       dispatch({ type: 'FAIL_ATTEMPT', key: qKey });
       await speak(lang.retry, lang.speechCode);
       return;
     }
 
-    const parsed = parseAnswerForQuestion(result.transcript);
+    let matchedCandidate = candidates[0];
+    let parsed = { ok: false };
+    for (const cand of candidates) {
+      const attempt = parseAnswerForQuestion(cand);
+      if (attempt.ok) {
+        parsed = attempt;
+        matchedCandidate = cand;
+        break;
+      }
+      if (!parsed.invalidMessage && attempt.invalidMessage) {
+        parsed = attempt;
+      }
+    }
+
     if (!parsed.ok) {
-      const msg = parsed.invalidMessage || lang.retry;
-      setStatusMessage(msg);
+      const hint = parsed.invalidMessage || lang.retry;
+      const heardPrefix = lang.ui.heardPrefix || 'Heard:';
+      setStatusMessage(`${heardPrefix} "${candidates[0]}" — ${hint}`);
       dispatch({ type: 'FAIL_ATTEMPT', key: qKey });
-      await speak(msg, lang.speechCode);
+      await speak(hint, lang.speechCode);
       return;
     }
 
     dispatch({
       type: 'ANSWER',
-      raw: result.transcript,
+      raw: matchedCandidate,
       value: parsed.value,
       displayValue: parsed.displayValue,
       eventTime: parsed.eventTime,

@@ -49,7 +49,11 @@ export default function VoiceCheckScreen({ lang, onBackHome }) {
   const handleSpeakTest = async () => {
     setSpeakStatus('');
     const res = await speak(activeTestLang.greeting, activeTestLang.speechCode);
-    setSpeakStatus(res.spoken ? 'Spoken OK' : `Not spoken (${res.reason})`);
+    setSpeakStatus(
+      res.spoken
+        ? `Spoken OK${res.voiceName ? ` (${res.voiceName})` : ''}`
+        : `Not spoken (${res.reason})`
+    );
   };
 
   const handleListenTest = async () => {
@@ -60,6 +64,7 @@ export default function VoiceCheckScreen({ lang, onBackHome }) {
     stopSpeaking();
     setInterim('');
     setResult(null);
+    await new Promise((r) => setTimeout(r, 120));
 
     const out = await listen(activeTestLang.speechCode, {
       onInterim: (txt) => setInterim(txt),
@@ -69,6 +74,7 @@ export default function VoiceCheckScreen({ lang, onBackHome }) {
     setInterim('');
     setResult({
       transcript: out.transcript || '',
+      alternatives: out.alternatives || [],
       confidence: out.confidence ?? 0,
       digits: out.transcript ? toDigits(out.transcript, activeTestLang) : '',
       error: out.error || '',
@@ -164,6 +170,11 @@ export default function VoiceCheckScreen({ lang, onBackHome }) {
             <p>
               <strong>{vc.transcriptLabel}:</strong> {result.transcript || '—'}
             </p>
+            {result.alternatives && result.alternatives.length > 1 ? (
+              <p>
+                <strong>Alternatives:</strong> {result.alternatives.slice(1).join(' | ')}
+              </p>
+            ) : null}
             <p>
               <strong>{vc.confidenceLabel}:</strong> {String(result.confidence)}
             </p>

@@ -38,26 +38,45 @@ export function isLowConfidence(confidence) {
   return typeof confidence === 'number' && confidence > 0 && confidence < 0.5;
 }
 
-function pickVoice(voices, speechCode) {
-  if (!Array.isArray(voices) || voices.length === 0 || !speechCode) return null;
-  const target = speechCode.toLowerCase();
-  const primary = target.split('-')[0];
-  const exact = voices.find((v) => (v.lang || '').toLowerCase() === target);
-  if (exact) return exact;
-  const samePrimary = voices.find((v) => (v.lang || '').toLowerCase().split('-')[0] === primary);
-  return samePrimary || null;
+function isGoogleVoice(voice) {
+  return Boolean(voice && typeof voice.name === 'string' && voice.name.toLowerCase().includes('google'));
 }
 
 /**
- * Wait up to 2 s for the "voiceschanged" event; prefer exact lang match,
- * then primary language match; return null if none.
+ * Pick the best matching Web Speech synthesis voice for speechCode,
+ * strongly preferring Chrome's Google voices when available.
+ */
+export function pickVoice(voices, speechCode) {
+  if (!Array.isArray(voices) || voices.length === 0 || !speechCode) return null;
+  const target = speechCode.toLowerCase();
+  const primary = target.split('-')[0];
+
+  const exactMatches = voices.filter((v) => (v.lang || '').toLowerCase() === target);
+  const exactGoogle = exactMatches.find(isGoogleVoice);
+  if (exactGoogle) return exactGoogle;
+  if (exactMatches.length > 0) return exactMatches[0];
+
+  const primaryMatches = voices.filter(
+    (v) => (v.lang || '').toLowerCase().split('-')[0] === primary
+  );
+  const primaryGoogle = primaryMatches.find(isGoogleVoice);
+  if (primaryGoogle) return primaryGoogle;
+  if (primaryMatches.length > 0) return primaryMatches[0];
+
+  return null;
+}
+
+/**
+ * Wait up to 2 s for the "voiceschanged" event; prefer Google voices first,
+ * exact lang match, then primary language match; return null if none.
  */
 export function getVoiceFor(speechCode) {
   if (!isSynthesisSupported()) return Promise.resolve(null);
   const synth = window.speechSynthesis;
   const initial = synth.getVoices ? synth.getVoices() : [];
   if (initial && initial.length > 0) {
-    return Promise.resolve(pickVoice(initial, speechCode));
+    const picked = pickVoice(initial, speechCode);
+    if (picked) return Promise.resolve(picked);
   }
 
   return new Promise((resolve) => {
@@ -73,11 +92,14 @@ export function getVoiceFor(speechCode) {
       resolve(pickVoice(voices, speechCode));
     };
 
-    const onVoicesChanged = () => finish();
+    const onVoicesChanged = () => {
+      const voices = synth.getVoices ? synth.getVoices() : [];
+      if (voices.length > 0) finish();
+    };
     if (synth.addEventListener) {
       synth.addEventListener('voiceschanged', onVoicesChanged);
     }
-    const timer = setTimeout(finish, 2000);
+    const timer = setTimeout(finish, 1800);
   });
 }
 
@@ -103,8 +125,6 @@ export async function speak(text, speechCode) {
   const synth = window.speechSynthesis;
   const availableCount = synth.getVoices ? synth.getVoices().length : 0;
   const voice = await getVoiceFor(speechCode);
-  // If browser reports loaded voices and none matches the target language, inform the UI.
-  // If getVoices() stays empty (common on some Android WebViews), still attempt speaking via utterance.lang.
   const finalCount = synth.getVoices ? synth.getVoices().length : availableCount;
   if (!voice && finalCount > 0) {
     return { spoken: false, reason: 'no-voice' };
@@ -120,13 +140,13 @@ export async function speak(text, speechCode) {
     };
 
     const utterance = new SpeechSynthesisUtterance(content);
-    utterance.lang = speechCode;
+    utterance.lang = (voice && voice.lang) || speechCode;
     if (voice) {
       utterance.voice = voice;
     }
-    utterance.rate = 0.9;
+    utterance.rate = 0.92;
 
-    utterance.onend = () => finish({ spoken: true });
+    utterance.onend = () => finish({ spoken: true, voiceName: voice ? voice.name : '' });
     utterance.onerror = (event) => {
       const err = event && event.error;
       if (err === 'canceled' || err === 'interrupted') {
@@ -136,8 +156,10 @@ export async function speak(text, speechCode) {
       }
     };
 
-    // Safety fallback if a browser fails to fire onend.
-    const safetyTimer = setTimeout(() => finish({ spoken: true }), Math.max(10000, content.length * 160));
+    const safetyTimer = setTimeout(
+      () => finish({ spoken: true, voiceName: voice ? voice.name : '' }),
+      Math.max(10000, content.length * 160)
+    );
     try {
       window.speechSynthesis.speak(utterance);
     } catch {
@@ -175,29 +197,45 @@ export function stopListening() {
   manualStop = true;
   if (activeRecognition) {
     try {
-      activeRecognition.abort();
+      // Prefer .stop() so buffered speech is still finalized and returned.
+      activeRecognition.stop();
     } catch {
-      // Ignore abort errors if recognition already stopped.
+      try {
+        activeRecognition.abort();
+      } catch {
+        // Ignore stop/abort errors if recognition already stopped.
+      }
     }
   }
 }
 
+function collectAlternatives(result) {
+  const alts = [];
+  if (!result) return alts;
+  const len = typeof result.length === 'number' ? result.length : 1;
+  for (let j = 0; j < len; j += 1) {
+    const t = String(result[j]?.transcript || '').trim();
+    if (t && !alts.includes(t)) {
+      alts.push(t);
+    }
+  }
+  return alts;
+}
+
 /**
  * Start tap-to-talk speech recognition.
- * Note: Chrome's Web Speech API may end a session early on a long pause;
- * this wrapper restarts up to 3 times before silenceMs, though the app
- * cannot fully control browser speech segmentation.
+ * Uses up to 5 recognition alternatives and settles promptly if interim speech
+ * was captured before the browser ended the session.
  */
 export function listen(speechCode, options = {}) {
   const { silenceMs = 7000, maxMs = 20000, onInterim, onListeningChange } = options;
 
   if (!isRecognitionSupported()) {
-    return Promise.resolve({ transcript: '', confidence: 0, error: 'unsupported' });
+    return Promise.resolve({ transcript: '', alternatives: [], confidence: 0, error: 'unsupported' });
   }
 
-  // Only one recognizer at a time; guard against a double start.
   if (activeRecognition || listeningNow) {
-    return Promise.resolve({ transcript: '', confidence: 0, error: 'aborted' });
+    return Promise.resolve({ transcript: '', alternatives: [], confidence: 0, error: 'aborted' });
   }
 
   const RecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -233,6 +271,15 @@ export function listen(speechCode, options = {}) {
       resolve(result);
     };
 
+    const settleWithInterimOrNoSpeech = () => {
+      const trimmed = lastInterim.trim();
+      if (trimmed) {
+        settle({ transcript: trimmed, alternatives: [trimmed], confidence: 0, error: null });
+      } else {
+        settle({ transcript: '', alternatives: [], confidence: 0, error: 'no-speech' });
+      }
+    };
+
     const resetSilenceTimer = () => {
       clearTimeout(silenceTimer);
       silenceTimer = setTimeout(() => {
@@ -244,11 +291,7 @@ export function listen(speechCode, options = {}) {
             // Ignore stop error.
           }
         }
-        if (lastInterim.trim()) {
-          settle({ transcript: lastInterim.trim(), confidence: 0, error: null });
-        } else {
-          settle({ transcript: '', confidence: 0, error: 'no-speech' });
-        }
+        settleWithInterimOrNoSpeech();
       }, silenceMs);
     };
 
@@ -261,11 +304,7 @@ export function listen(speechCode, options = {}) {
           // Ignore stop error.
         }
       }
-      if (lastInterim.trim()) {
-        settle({ transcript: lastInterim.trim(), confidence: 0, error: null });
-      } else {
-        settle({ transcript: '', confidence: 0, error: 'no-speech' });
-      }
+      settleWithInterimOrNoSpeech();
     }, maxMs);
 
     const startSession = () => {
@@ -274,7 +313,7 @@ export function listen(speechCode, options = {}) {
       try {
         rec = new RecognitionCtor();
       } catch {
-        settle({ transcript: '', confidence: 0, error: 'unsupported' });
+        settle({ transcript: '', alternatives: [], confidence: 0, error: 'unsupported' });
         return;
       }
 
@@ -282,7 +321,7 @@ export function listen(speechCode, options = {}) {
       rec.lang = speechCode;
       rec.continuous = false;
       rec.interimResults = true;
-      rec.maxAlternatives = 1;
+      rec.maxAlternatives = 5;
 
       let gotFinal = false;
       let sessionError = null;
@@ -297,22 +336,27 @@ export function listen(speechCode, options = {}) {
         let interimText = '';
         for (let i = event.resultIndex || 0; i < event.results.length; i += 1) {
           const result = event.results[i];
-          const alt = result && result[0];
-          const text = (alt && alt.transcript) || '';
+          const alts = collectAlternatives(result);
+          const primaryText = alts[0] || '';
           if (result.isFinal) {
-            const trimmed = text.trim();
-            if (trimmed) {
+            if (primaryText) {
               gotFinal = true;
-              const conf = typeof alt.confidence === 'number' ? alt.confidence : 0;
-              settle({ transcript: trimmed, confidence: conf, error: null });
+              const conf = typeof result[0]?.confidence === 'number' ? result[0].confidence : 0;
+              settle({
+                transcript: primaryText,
+                alternatives: alts,
+                confidence: conf,
+                error: null,
+              });
               return;
             }
-          } else {
-            interimText += text;
+          } else if (primaryText) {
+            interimText += `${primaryText} `;
           }
         }
-        if (interimText.trim()) {
-          lastInterim = interimText.trim();
+        const cleanedInterim = interimText.trim();
+        if (cleanedInterim) {
+          lastInterim = cleanedInterim;
           if (typeof onInterim === 'function') {
             onInterim(lastInterim);
           }
@@ -322,7 +366,6 @@ export function listen(speechCode, options = {}) {
       rec.onerror = (event) => {
         const mapped = mapRecognitionError(event && event.error);
         sessionError = mapped;
-        // Fatal errors end immediately without restarting.
         if (
           mapped === 'not-allowed' ||
           mapped === 'audio-capture' ||
@@ -330,7 +373,7 @@ export function listen(speechCode, options = {}) {
           mapped === 'language-not-supported' ||
           mapped === 'unsupported'
         ) {
-          settle({ transcript: '', confidence: 0, error: mapped });
+          settle({ transcript: '', alternatives: [], confidence: 0, error: mapped });
         }
       };
 
@@ -339,12 +382,20 @@ export function listen(speechCode, options = {}) {
         activeRecognition = null;
         if (settled || gotFinal) return;
 
+        // If interim speech was already captured, return it immediately rather than waiting/restarting.
+        if (lastInterim.trim()) {
+          const trimmed = lastInterim.trim();
+          settle({ transcript: trimmed, alternatives: [trimmed], confidence: 0, error: null });
+          return;
+        }
+
         if (manualStop) {
-          if (lastInterim.trim()) {
-            settle({ transcript: lastInterim.trim(), confidence: 0, error: null });
-          } else {
-            settle({ transcript: '', confidence: 0, error: sessionError || 'aborted' });
-          }
+          settle({
+            transcript: '',
+            alternatives: [],
+            confidence: 0,
+            error: sessionError || 'aborted',
+          });
           return;
         }
 
@@ -355,17 +406,18 @@ export function listen(speechCode, options = {}) {
           return;
         }
 
-        if (lastInterim.trim()) {
-          settle({ transcript: lastInterim.trim(), confidence: 0, error: null });
-        } else {
-          settle({ transcript: '', confidence: 0, error: sessionError || 'no-speech' });
-        }
+        settle({
+          transcript: '',
+          alternatives: [],
+          confidence: 0,
+          error: sessionError || 'no-speech',
+        });
       };
 
       try {
         rec.start();
       } catch {
-        settle({ transcript: '', confidence: 0, error: 'aborted' });
+        settle({ transcript: '', alternatives: [], confidence: 0, error: 'aborted' });
       }
     };
 
