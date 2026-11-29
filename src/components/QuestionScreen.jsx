@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { QUESTION_ORDER, currentQuestionKey } from '../flow/flowReducer.js';
 import { parseYesNo, toDigits } from '../lib/parse.js';
 import { checkRelevance } from '../lib/relevance.js';
@@ -19,7 +19,6 @@ import CountdownCard from './CountdownCard.jsx';
 import DigitBoxes from './DigitBoxes.jsx';
 
 const DIGIT_READBACK_KEYS = new Set(['plot', 'policy', 'phone', 'bankLast4']);
-const IMPLICIT_CONFIRM_KEYS = new Set(['damageType', 'when', 'crop']);
 
 function formatWhenDisplay(parsedWhen, lang) {
   if (!parsedWhen) return '';
@@ -49,8 +48,10 @@ function formatDisplayValue(qKey, value, lang) {
 }
 
 /**
- * Conversation-mode QuestionScreen:
- * Speak question -> 500ms -> auto-listen -> relevance gate -> voice confirmation -> next.
+ * Strict tap-to-talk QuestionScreen.
+ * TTS speaks the question automatically; mic ONLY starts on user tap.
+ * This is the only pattern that reliably works on Android Chrome without
+ * triggering "not-allowed" errors from missing user gestures.
  */
 export default function QuestionScreen({ state, lang, dispatch }) {
   const qKey = currentQuestionKey(state);
@@ -60,8 +61,7 @@ export default function QuestionScreen({ state, lang, dispatch }) {
   const [errorBanner, setErrorBanner] = useState('');
   const [typedError, setTypedError] = useState('');
   const [showTyped, setShowTyped] = useState(false);
-  const [autoBlocked, setAutoBlocked] = useState(false);
-  const [buttonsOnlyConfirm, setButtonsOnlyConfirm] = useState(false);
+  const isSpeakingRef = useRef(false);
   const runIdRef = useRef(0);
 
   const secure = isSecureContext();
@@ -70,7 +70,7 @@ export default function QuestionScreen({ state, lang, dispatch }) {
   const isNumeric = DIGIT_READBACK_KEYS.has(qKey);
   const forceTyped = !canUseMic || Boolean(state.typedMode[qKey]) || showTyped;
 
-  // Keep screen awake & pause session automatically when page becomes hidden.
+  // Keep screen awake & pause session when page becomes hidden.
   useEffect(() => {
     keepScreenAwake();
     const onVisibility = () => {
@@ -85,117 +85,12 @@ export default function QuestionScreen({ state, lang, dispatch }) {
       document.removeEventListener('visibilitychange', onVisibility);
       stopListening();
       stopSpeaking();
+      isSpeakingRef.current = false;
       releaseScreen();
     };
   }, [dispatch]);
 
-  const handleVoiceResult = async (result, isManualTap, myRunId) => {
-    if (runIdRef.current !== myRunId) return;
-
-    if (result.error) {
-      if (
-        result.error === 'not-allowed' ||
-        result.error === 'language-not-supported' ||
-        result.error === 'audio-capture' ||
-        result.error === 'network' ||
-        result.error === 'unsupported'
-      ) {
-        // Auto-start may be blocked on some Android phones without a fresh tap;
-        // only treat as permission denied if the error repeats after a user tap.
-        if (!isManualTap && (result.error === 'not-allowed' || result.error === 'aborted')) {
-          setAutoBlocked(true);
-          setOrbState('idle');
-          return;
-        }
-        setErrorBanner(lang.ui.errors[result.error] || lang.ui.errors.unsupported);
-        dispatch({ type: 'ENABLE_TYPED_MODE', key: qKey });
-        setOrbState('idle');
-        return;
-      }
-      if (result.error === 'no-speech' && !isManualTap) {
-        setAutoBlocked(true);
-        setOrbState('idle');
-        return;
-      }
-      setStatusMessage(lang.ui.errors[result.error] || lang.retry);
-      setOrbState('idle');
-      return;
-    }
-
-    setOrbState('checking');
-    const candidates = Array.from(
-      new Set([result.transcript, ...(result.alternatives || [])].filter(Boolean))
-    );
-
-    let matched = null;
-    let matchedRaw = candidates[0] || '';
-    for (const cand of candidates) {
-      const rel = checkRelevance(qKey, cand, lang);
-      if (rel.relevant) {
-        matched = rel;
-        matchedRaw = cand;
-        break;
-      }
-    }
-
-    if (!matched) {
-      dispatch({ type: 'REJECT_ANSWER', key: qKey });
-      const msg = `${lang.ui.notAnAnswer} ${lang.questions[qKey]}`;
-      setStatusMessage(`${lang.ui.heardPrefix} "${matchedRaw}"`);
-      setOrbState('speaking');
-      await speak(msg, lang.speechCode);
-      if (runIdRef.current === myRunId) setOrbState('idle');
-      return;
-    }
-
-    const evtIso = qKey === 'when' ? eventTime(matched.value, new Date()).toISOString() : null;
-    const displayValue = formatDisplayValue(qKey, matched.value, lang);
-
-    // Implicit confirmation for exact/high-confidence damageType, when, crop (never numbers).
-    const canImplicit =
-      IMPLICIT_CONFIRM_KEYS.has(qKey) &&
-      !matched.needsCropConfirm &&
-      (matched.exactMatch || result.confidence >= 0.7);
-
-    if (canImplicit) {
-      setOrbState('speaking');
-      await speak(`${displayValue}. ${lang.ui.sayNoToChange}`, lang.speechCode);
-      if (runIdRef.current !== myRunId) return;
-
-      const ynRes = await listen(lang.speechCode, {
-        silenceMs: 3000,
-        maxMs: 3500,
-        onListeningChange: (on) => setOrbState(on ? 'listening' : 'idle'),
-      });
-      if (runIdRef.current !== myRunId) return;
-
-      const ynAlts = [ynRes.transcript, ...(ynRes.alternatives || [])].filter(Boolean);
-      const saidNo = ynAlts.some((c) => parseYesNo(c, lang) === 'no');
-      if (saidNo) {
-        setOrbState('idle');
-        return;
-      }
-      dispatch({
-        type: 'ANSWER',
-        raw: matchedRaw,
-        value: matched.value,
-        displayValue,
-        eventTime: evtIso,
-      });
-      dispatch({ type: 'CONFIRM' });
-      return;
-    }
-
-    dispatch({
-      type: 'ANSWER',
-      raw: matchedRaw,
-      value: matched.value,
-      displayValue,
-      eventTime: evtIso,
-    });
-  };
-
-  // Turn loop: speak question -> wait onend + 500ms -> auto-listen.
+  // Speak the question when it changes. User must tap mic to answer.
   useEffect(() => {
     if (state.paused || state.pending || forceTyped) return;
 
@@ -203,125 +98,173 @@ export default function QuestionScreen({ state, lang, dispatch }) {
     setInterimText('');
     setStatusMessage('');
     setTypedError('');
-    setAutoBlocked(false);
-    setButtonsOnlyConfirm(false);
+    setErrorBanner('');
+    isSpeakingRef.current = false;
 
     let cancelled = false;
-    async function runTurn() {
+    async function speakQuestion() {
+      isSpeakingRef.current = true;
       setOrbState('speaking');
-      const res = await speak(lang.questions[qKey], lang.speechCode);
+      await speak(lang.questions[qKey], lang.speechCode);
       if (cancelled || runIdRef.current !== myRunId) return;
-
-      if (!res.spoken && res.reason === 'no-voice') {
-        setErrorBanner(lang.ui.errors['no-voice']);
-        await new Promise((r) => setTimeout(r, 1000));
-      } else {
-        await new Promise((r) => setTimeout(r, 500));
-      }
-      if (cancelled || runIdRef.current !== myRunId) return;
-
-      const listenRes = await listen(lang.speechCode, {
-        continuous: isNumeric,
-        onInterim: (txt) => setInterimText(txt),
-        onListeningChange: (on) => setOrbState(on ? 'listening' : 'idle'),
-      });
-      if (cancelled || runIdRef.current !== myRunId) return;
-      setInterimText('');
-      await handleVoiceResult(listenRes, false, myRunId);
+      isSpeakingRef.current = false;
+      setOrbState('idle'); // ready for tap
     }
 
-    runTurn();
+    speakQuestion();
     return () => {
       cancelled = true;
       runIdRef.current += 1;
+      isSpeakingRef.current = false;
       stopListening();
       stopSpeaking();
     };
   }, [qKey, lang.code, state.paused, Boolean(state.pending), forceTyped]);
 
-  // Voice confirmation loop when state.pending is set.
+  // Speak the confirmation prompt when state.pending is set.
+  // User confirms by tapping ✓/✗ buttons — no auto-listen.
   useEffect(() => {
-    if (!state.pending || state.paused || !canUseMic) return;
+    if (!state.pending || state.paused) return;
     const myRunId = ++runIdRef.current;
     let cancelled = false;
 
-    async function runConfirm() {
-      const readVal = isNumeric ? spokenDigits(state.pending.displayValue) : state.pending.displayValue;
+    async function speakConfirm() {
+      const readVal = isNumeric
+        ? spokenDigits(state.pending.displayValue)
+        : state.pending.displayValue;
       const prompt = `${readVal}. ${lang.confirm}`;
-
-      for (let attempt = 0; attempt < 2; attempt += 1) {
-        if (cancelled || runIdRef.current !== myRunId) return;
-        setOrbState('speaking');
-        await speak(prompt, lang.speechCode);
-        if (cancelled || runIdRef.current !== myRunId) return;
-
-        await new Promise((r) => setTimeout(r, 500));
-        if (cancelled || runIdRef.current !== myRunId) return;
-
-        const ynRes = await listen(lang.speechCode, {
-          silenceMs: 6000,
-          maxMs: 6500,
-          onListeningChange: (on) => setOrbState(on ? 'listening' : 'idle'),
-        });
-        if (cancelled || runIdRef.current !== myRunId) return;
-
-        const alts = [ynRes.transcript, ...(ynRes.alternatives || [])].filter(Boolean);
-        for (const c of alts) {
-          const yn = parseYesNo(c, lang);
-          if (yn === 'yes') {
-            dispatch({ type: 'CONFIRM' });
-            return;
-          }
-          if (yn === 'no') {
-            dispatch({ type: 'REJECT' });
-            return;
-          }
-        }
-      }
-      // After second silence, show only the buttons (never auto-advance on silence for numbers).
-      if (!cancelled && runIdRef.current === myRunId) {
-        setButtonsOnlyConfirm(true);
-        setOrbState('idle');
-      }
+      isSpeakingRef.current = true;
+      setOrbState('speaking');
+      await speak(prompt, lang.speechCode);
+      if (cancelled || runIdRef.current !== myRunId) return;
+      isSpeakingRef.current = false;
+      setOrbState('idle');
     }
 
-    runConfirm();
+    speakConfirm();
     return () => {
       cancelled = true;
       runIdRef.current += 1;
+      isSpeakingRef.current = false;
       stopListening();
       stopSpeaking();
     };
-  }, [state.pending, state.paused, canUseMic]);
+  }, [state.pending, state.paused]);
 
-  const handleManualMicTap = async () => {
+  /**
+   * Handle the result of a listen() call initiated by user tap.
+   */
+  const handleVoiceResult = useCallback(
+    async (result, myRunId) => {
+      if (runIdRef.current !== myRunId) return;
+
+      if (result.error) {
+        if (
+          result.error === 'not-allowed' ||
+          result.error === 'audio-capture' ||
+          result.error === 'network' ||
+          result.error === 'language-not-supported' ||
+          result.error === 'unsupported'
+        ) {
+          setErrorBanner(lang.ui.errors[result.error] || lang.ui.errors.unsupported);
+          dispatch({ type: 'ENABLE_TYPED_MODE', key: qKey });
+          setOrbState('idle');
+          return;
+        }
+        // no-speech or aborted: just show a gentle status, stay on same question
+        const msg = result.error === 'no-speech' ? lang.ui.tapToSpeak : (lang.retry || lang.ui.tapToSpeak);
+        setStatusMessage(msg);
+        setOrbState('idle');
+        return;
+      }
+
+      setOrbState('checking');
+      const candidates = Array.from(
+        new Set([result.transcript, ...(result.alternatives || [])].filter(Boolean))
+      );
+
+      let matched = null;
+      let matchedRaw = candidates[0] || '';
+      for (const cand of candidates) {
+        const rel = checkRelevance(qKey, cand, lang);
+        if (rel.relevant) {
+          matched = rel;
+          matchedRaw = cand;
+          break;
+        }
+      }
+
+      if (!matched) {
+        dispatch({ type: 'REJECT_ANSWER', key: qKey });
+        setStatusMessage(`${lang.ui.heardPrefix || '🎤'} "${matchedRaw}"`);
+        // Speak the question again so user knows to retry
+        setOrbState('speaking');
+        isSpeakingRef.current = true;
+        await speak(`${lang.ui.notAnAnswer || 'Please try again.'} ${lang.questions[qKey]}`, lang.speechCode);
+        if (runIdRef.current !== myRunId) return;
+        isSpeakingRef.current = false;
+        setOrbState('idle');
+        return;
+      }
+
+      const evtIso = qKey === 'when' ? eventTime(matched.value, new Date()).toISOString() : null;
+      const displayValue = formatDisplayValue(qKey, matched.value, lang);
+
+      dispatch({
+        type: 'ANSWER',
+        raw: matchedRaw,
+        value: matched.value,
+        displayValue,
+        eventTime: evtIso,
+      });
+    },
+    [qKey, lang, dispatch]
+  );
+
+  /**
+   * User taps the mic button — the ONLY way listening starts.
+   * This satisfies Android Chrome's user-gesture requirement.
+   */
+  const handleMicTap = async () => {
+    // If already listening, stop it
     if (orbState === 'listening') {
       stopListening();
+      setOrbState('idle');
       return;
     }
+    // Stop any ongoing speech first
     stopSpeaking();
-    setAutoBlocked(false);
+    isSpeakingRef.current = false;
     setStatusMessage('');
+    setInterimText('');
+
     const myRunId = ++runIdRef.current;
-    await new Promise((r) => setTimeout(r, 120));
+    // Small delay to let the browser process the tap gesture
+    await new Promise((r) => setTimeout(r, 80));
+    if (runIdRef.current !== myRunId) return;
+
+    setOrbState('listening');
     const res = await listen(lang.speechCode, {
       continuous: isNumeric,
       onInterim: (txt) => setInterimText(txt),
-      onListeningChange: (on) => setOrbState(on ? 'listening' : 'idle'),
+      onListeningChange: (on) => {
+        if (!on) setOrbState('idle');
+      },
     });
     setInterimText('');
-    await handleVoiceResult(res, true, myRunId);
+    if (runIdRef.current !== myRunId) return;
+    await handleVoiceResult(res, myRunId);
   };
 
   const handleTypedSubmit = async (rawValue) => {
     const trimmed = String(rawValue || '').trim();
     if (!trimmed) {
-      setTypedError(lang.ui.emptyTyped);
+      setTypedError(lang.ui.emptyTyped || lang.ui.tapToSpeak);
       return;
     }
     const rel = checkRelevance(qKey, trimmed, lang);
     if (!rel.relevant) {
-      setTypedError(lang.ui.notAnAnswer);
+      setTypedError(lang.ui.notAnAnswer || 'Please give a valid answer.');
       return;
     }
     setTypedError('');
@@ -368,7 +311,38 @@ export default function QuestionScreen({ state, lang, dispatch }) {
         </p>
       ) : null}
 
-      {!state.pending ? (
+      {/* Confirmation view — shown when we have a pending answer */}
+      {state.pending ? (
+        <section className="flex flex-col gap-5 py-4 text-center">
+          <p className="text-xl font-medium text-[#17231C]/70">{lang.ui.understoodLabel}</p>
+          <p className="break-words text-4xl font-bold text-[#17231C]">
+            {state.pending.displayValue}
+          </p>
+          {orbState === 'speaking' ? (
+            <p aria-live="polite" className="text-xl text-[#1F7A4D]">{lang.ui.pauseLabel || '...'}</p>
+          ) : (
+            <p className="text-xl font-medium text-[#17231C]">{lang.confirm}</p>
+          )}
+
+          <div className="grid grid-cols-2 gap-4 pt-2">
+            <button
+              type="button"
+              onClick={() => { stopSpeaking(); dispatch({ type: 'CONFIRM' }); }}
+              className="flex min-h-[72px] items-center justify-center gap-2 rounded-2xl bg-[#1F7A4D] px-5 py-4 text-2xl font-bold text-[#FAFAF7]"
+            >
+              ✓ {lang.ui.confirmYes}
+            </button>
+            <button
+              type="button"
+              onClick={() => { stopSpeaking(); dispatch({ type: 'REJECT' }); }}
+              className="flex min-h-[72px] items-center justify-center gap-2 rounded-2xl bg-[#B93A26] px-5 py-4 text-2xl font-bold text-[#FAFAF7]"
+            >
+              ✗ {lang.ui.confirmNo}
+            </button>
+          </div>
+        </section>
+      ) : (
+        /* Question view */
         <section className="flex flex-col items-center gap-5 py-2 text-center">
           <h2 className="text-3xl font-bold leading-snug text-[#17231C]">
             {lang.questions[qKey]}
@@ -399,9 +373,9 @@ export default function QuestionScreen({ state, lang, dispatch }) {
               listening={orbState === 'listening'}
               orbState={orbState}
               disabled={!canUseMic || state.paused}
-              tapLabel={autoBlocked ? lang.ui.tapToSpeak : lang.ui.tapToSpeak}
+              tapLabel={lang.ui.tapToSpeak}
               listeningLabel={lang.ui.listening}
-              onClick={handleManualMicTap}
+              onClick={handleMicTap}
             />
           ) : (
             <div className="w-full text-left">
@@ -431,47 +405,20 @@ export default function QuestionScreen({ state, lang, dispatch }) {
             </button>
           ) : null}
         </section>
-      ) : (
-        <section className="flex flex-col gap-5 py-4 text-center">
-          <p className="text-xl font-medium text-[#17231C]/70">{lang.ui.understoodLabel}</p>
-          <p className="break-words text-4xl font-bold text-[#17231C]">
-            {state.pending.displayValue}
-          </p>
-          {!buttonsOnlyConfirm ? (
-            <p className="text-xl font-medium text-[#17231C]">{lang.confirm}</p>
-          ) : null}
-
-          <div className="grid grid-cols-2 gap-4 pt-2">
-            <button
-              type="button"
-              onClick={() => dispatch({ type: 'CONFIRM' })}
-              className="flex min-h-[72px] items-center justify-center gap-2 rounded-2xl bg-[#1F7A4D] px-5 py-4 text-2xl font-bold text-[#FAFAF7]"
-            >
-              ✓ {lang.ui.confirmYes}
-            </button>
-            <button
-              type="button"
-              onClick={() => dispatch({ type: 'REJECT' })}
-              className="flex min-h-[72px] items-center justify-center gap-2 rounded-2xl bg-[#B93A26] px-5 py-4 text-2xl font-bold text-[#FAFAF7]"
-            >
-              ✗ {lang.ui.confirmNo}
-            </button>
-          </div>
-        </section>
       )}
 
       {!state.pending ? (
         <div className="flex items-center justify-between pt-2">
           <button
             type="button"
-            onClick={() => dispatch({ type: 'BACK' })}
+            onClick={() => { stopListening(); stopSpeaking(); dispatch({ type: 'BACK' }); }}
             className="min-h-[56px] px-4 py-2 text-xl font-medium text-[#17231C] underline underline-offset-4"
           >
             {lang.ui.back}
           </button>
           <button
             type="button"
-            onClick={() => dispatch({ type: 'SKIP' })}
+            onClick={() => { stopListening(); stopSpeaking(); dispatch({ type: 'SKIP' }); }}
             className="min-h-[56px] px-4 py-2 text-xl font-medium text-[#17231C] underline underline-offset-4"
           >
             {lang.ui.iDontKnow}

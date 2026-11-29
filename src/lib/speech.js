@@ -127,14 +127,10 @@ export async function speak(text, speechCode) {
     return { spoken: false, reason: 'empty' };
   }
 
+  // Cancel any ongoing speech first; always reset flag before attempting.
   stopSpeaking();
   const synth = window.speechSynthesis;
-  const availableCount = synth.getVoices ? synth.getVoices().length : 0;
   const voice = await getVoiceFor(speechCode);
-  const finalCount = synth.getVoices ? synth.getVoices().length : availableCount;
-  if (!voice && finalCount > 0) {
-    return { spoken: false, reason: 'no-voice' };
-  }
 
   return new Promise((resolve) => {
     let settled = false;
@@ -280,8 +276,13 @@ export function listen(speechCode, options = {}) {
     return Promise.resolve({ transcript: '', alternatives: [], confidence: 0, error: 'unsupported' });
   }
 
-  // Never listen while the app is speaking or another recognizer is active.
-  if (speakingNow || activeRecognition || listeningNow) {
+  // Don't start a new session while speech synthesis or another recognizer is active.
+  // speakingNow is always reset by stopSpeaking() before a user-tap reaches here.
+  if (speakingNow) {
+    // Safety: reset stuck flag
+    speakingNow = false;
+  }
+  if (activeRecognition || listeningNow) {
     return Promise.resolve({ transcript: '', alternatives: [], confidence: 0, error: 'aborted' });
   }
 
