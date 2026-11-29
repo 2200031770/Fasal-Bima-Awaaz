@@ -411,7 +411,18 @@ export function parseDamage(text, lang) {
       return type;
     }
   }
-  return 'other';
+
+  const otherCandidates = [
+    'other',
+    'something else',
+    'other damage',
+    ...((lang?.damage && lang.damage.other) || []),
+    ...(lang?.otherWords || []),
+  ];
+  if (matchWordList(tokens, otherCandidates, true)) {
+    return 'other';
+  }
+  return null;
 }
 
 export function parseWhen(text, lang) {

@@ -1,16 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { QUESTION_ORDER, currentQuestionKey } from '../flow/flowReducer.js';
-import {
-  applySelfCorrection,
-  parseCrop,
-  parseDamage,
-  parseLast4,
-  parsePhone,
-  parsePlot,
-  parsePolicy,
-  parseWhen,
-  removeFillers,
-} from '../lib/parse.js';
+import { parseYesNo } from '../lib/parse.js';
+import { checkRelevance } from '../lib/relevance.js';
 import { eventTime } from '../lib/countdown.js';
 import {
   isRecognitionSupported,
@@ -21,12 +12,12 @@ import {
   stopListening,
   stopSpeaking,
 } from '../lib/speech.js';
-import { validateNonEmpty } from '../lib/validate.js';
 import MicButton from './MicButton.jsx';
 import TypedInput from './TypedInput.jsx';
 import CountdownCard from './CountdownCard.jsx';
 
 const DIGIT_READBACK_KEYS = new Set(['plot', 'policy', 'phone', 'bankLast4']);
+const IMPLICIT_CONFIRM_KEYS = new Set(['damageType', 'when', 'crop']);
 
 function formatWhenDisplay(parsedWhen, lang) {
   if (!parsedWhen) return '';
@@ -49,229 +40,273 @@ function formatWhenDisplay(parsedWhen, lang) {
   return `${dayLabel}, ${period}`;
 }
 
-function formatDamageDisplay(code, lang) {
-  if (!code) return '';
-  return lang.ui.summary.damageLabels[code] || code;
+function formatDisplayValue(qKey, value, lang) {
+  if (qKey === 'damageType') return lang.ui.summary.damageLabels[value] || value;
+  if (qKey === 'when') return formatWhenDisplay(value, lang);
+  return String(value ?? '');
 }
 
-/** Dot progress indicator with screen-reader label */
-function ProgressDots({ current, total, srText }) {
-  return (
-    <div className="flex items-center justify-center gap-2 py-1">
-      <span className="sr-only">{srText}</span>
-      {Array.from({ length: total }, (_, i) => (
-        <span
-          key={i}
-          aria-hidden="true"
-          className={`inline-block rounded-full transition-all ${
-            i < current
-              ? 'h-3 w-3 bg-emerald-800'
-              : i === current
-              ? 'h-4 w-4 bg-emerald-600'
-              : 'h-3 w-3 bg-stone-300'
-          }`}
-        />
-      ))}
-    </div>
-  );
-}
-
-export default function QuestionScreen({ state, lang, dispatch, greetingPromiseRef }) {
+/**
+ * Conversation-mode QuestionScreen:
+ * Speak question -> 500ms -> auto-listen -> relevance gate -> voice confirmation -> next.
+ */
+export default function QuestionScreen({ state, lang, dispatch }) {
   const qKey = currentQuestionKey(state);
-  const [listening, setListening] = useState(false);
+  const [orbState, setOrbState] = useState('idle'); // 'speaking' | 'listening' | 'checking' | 'idle'
   const [interimText, setInterimText] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
   const [errorBanner, setErrorBanner] = useState('');
   const [typedError, setTypedError] = useState('');
-  const [noSpeechCount, setNoSpeechCount] = useState(0);
   const [showTyped, setShowTyped] = useState(false);
+  const [autoBlocked, setAutoBlocked] = useState(false);
+  const [buttonsOnlyConfirm, setButtonsOnlyConfirm] = useState(false);
+  const runIdRef = useRef(0);
 
   const secure = isSecureContext();
   const recSupported = isRecognitionSupported();
   const canUseMic = secure && recSupported;
+  const isNumeric = DIGIT_READBACK_KEYS.has(qKey);
   const forceTyped = !canUseMic || Boolean(state.typedMode[qKey]) || showTyped;
 
-  // Speak question on new qKey; never auto-start mic.
+  // Pause session automatically when page becomes hidden.
   useEffect(() => {
-    setInterimText('');
-    setStatusMessage('');
-    setTypedError('');
-    setNoSpeechCount(0);
-    setShowTyped(false);
-    if (!canUseMic && !state.typedMode[qKey]) {
-      setErrorBanner(!secure ? lang.ui.errors.insecure : lang.ui.errors.unsupported);
-    } else {
-      setErrorBanner('');
-    }
-
-    let cancelled = false;
-    const text = lang.questions[qKey];
-    const pendingGreeting = greetingPromiseRef?.current;
-    if (greetingPromiseRef) {
-      greetingPromiseRef.current = null;
-    }
-
-    async function speakPrompt() {
-      if (pendingGreeting) await pendingGreeting;
-      if (cancelled) return;
-      const res = await speak(text, lang.speechCode);
-      if (cancelled) return;
-      if (!res.spoken && res.reason === 'no-voice') {
-        setErrorBanner(lang.ui.errors['no-voice']);
+    const onVisibility = () => {
+      if (document.hidden) {
+        stopListening();
+        stopSpeaking();
+        dispatch({ type: 'SET_PAUSED', paused: true });
       }
-    }
-    speakPrompt();
-
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
-      cancelled = true;
+      document.removeEventListener('visibilitychange', onVisibility);
       stopListening();
       stopSpeaking();
     };
-  }, [qKey, lang.code]);
+  }, [dispatch]);
 
-  const parseAnswerForQuestion = (rawText) => {
-    if (qKey === 'damageType') {
-      const val = parseDamage(rawText, lang);
-      if (!val) return { ok: false };
-      return { ok: true, value: val, displayValue: formatDamageDisplay(val, lang) };
-    }
-    if (qKey === 'when') {
-      const parsed = parseWhen(rawText, lang);
-      if (!parsed) return { ok: false };
-      const evt = eventTime(parsed, new Date()).toISOString();
-      return { ok: true, value: parsed, eventTime: evt, displayValue: formatWhenDisplay(parsed, lang) };
-    }
-    if (qKey === 'crop') {
-      const val = parseCrop(rawText, lang);
-      if (!val) return { ok: false };
-      return { ok: true, value: val, displayValue: val };
-    }
-    if (qKey === 'plot') {
-      const val = parsePlot(rawText, lang);
-      if (!val) return { ok: false };
-      return { ok: true, value: val, displayValue: val };
-    }
-    if (qKey === 'policy') {
-      const val = parsePolicy(rawText, lang);
-      if (!val) return { ok: false };
-      return { ok: true, value: val, displayValue: val };
-    }
-    if (qKey === 'phone') {
-      const parsed = parsePhone(rawText, lang);
-      if (!parsed.valid) return { ok: false, invalidMessage: lang.ui.invalidPhone };
-      return { ok: true, value: parsed.value, displayValue: parsed.value };
-    }
-    if (qKey === 'bankName') {
-      const cleaned = applySelfCorrection(removeFillers(rawText, lang), lang);
-      const check = validateNonEmpty(cleaned, lang.ui.summary.fieldLabels.bankName);
-      if (!check.valid) return { ok: false };
-      return { ok: true, value: cleaned, displayValue: cleaned };
-    }
-    if (qKey === 'bankLast4') {
-      const parsed = parseLast4(rawText, lang);
-      if (!parsed.valid) return { ok: false, invalidMessage: lang.ui.invalidLast4 };
-      return { ok: true, value: parsed.value, displayValue: parsed.value, truncated: parsed.truncated };
-    }
-    return { ok: false };
-  };
-
-  const readBackForConfirmation = async (parsed) => {
-    const readValue = DIGIT_READBACK_KEYS.has(qKey)
-      ? spokenDigits(parsed.displayValue)
-      : parsed.displayValue;
-    await speak(`${readValue}. ${lang.confirm}`, lang.speechCode);
-  };
-
-  const handleVoiceAnswer = async () => {
-    if (listening) {
-      stopListening();
-      return;
-    }
-    stopSpeaking();
-    setErrorBanner('');
-    setStatusMessage('');
-    setInterimText('');
-    // Give device audio routing a moment to finish cancelling TTS before opening the mic.
-    await new Promise((r) => setTimeout(r, 120));
-
-    const result = await listen(lang.speechCode, {
-      onInterim: (txt) => setInterimText(txt),
-      onListeningChange: (isOn) => setListening(isOn),
-    });
-
-    setInterimText('');
+  const handleVoiceResult = async (result, isManualTap, myRunId) => {
+    if (runIdRef.current !== myRunId) return;
 
     if (result.error) {
       if (
         result.error === 'not-allowed' ||
-        result.error === 'unsupported' ||
-        result.error === 'network' ||
         result.error === 'language-not-supported' ||
-        result.error === 'audio-capture'
+        result.error === 'audio-capture' ||
+        result.error === 'network' ||
+        result.error === 'unsupported'
       ) {
-        setErrorBanner(lang.ui.errors[result.error]);
-        dispatch({ type: 'ENABLE_TYPED_MODE', key: qKey });
-        return;
-      }
-      if (result.error === 'no-speech') {
-        const newCount = noSpeechCount + 1;
-        setNoSpeechCount(newCount);
-        setStatusMessage(lang.ui.errors['no-speech']);
-        if (newCount >= 2) {
-          dispatch({ type: 'FAIL_ATTEMPT', key: qKey });
-          setNoSpeechCount(0);
+        // Auto-start may be blocked on some Android phones without a fresh tap;
+        // only treat as permission denied if the error repeats after a user tap.
+        if (!isManualTap && (result.error === 'not-allowed' || result.error === 'aborted')) {
+          setAutoBlocked(true);
+          setOrbState('idle');
+          return;
         }
-        await speak(lang.retry, lang.speechCode);
+        setErrorBanner(lang.ui.errors[result.error] || lang.ui.errors.unsupported);
+        dispatch({ type: 'ENABLE_TYPED_MODE', key: qKey });
+        setOrbState('idle');
         return;
       }
-      setStatusMessage(lang.ui.errors.aborted);
+      if (result.error === 'no-speech' && !isManualTap) {
+        setAutoBlocked(true);
+        setOrbState('idle');
+        return;
+      }
+      setStatusMessage(lang.ui.errors[result.error] || lang.retry);
+      setOrbState('idle');
       return;
     }
 
-    setNoSpeechCount(0);
-
+    setOrbState('checking');
     const candidates = Array.from(
       new Set([result.transcript, ...(result.alternatives || [])].filter(Boolean))
     );
-    if (candidates.length === 0) {
-      setStatusMessage(lang.ui.lowConfidenceNote);
-      dispatch({ type: 'FAIL_ATTEMPT', key: qKey });
-      await speak(lang.retry, lang.speechCode);
+
+    let matched = null;
+    let matchedRaw = candidates[0] || '';
+    for (const cand of candidates) {
+      const rel = checkRelevance(qKey, cand, lang);
+      if (rel.relevant) {
+        matched = rel;
+        matchedRaw = cand;
+        break;
+      }
+    }
+
+    if (!matched) {
+      dispatch({ type: 'REJECT_ANSWER', key: qKey });
+      const msg = `${lang.ui.notAnAnswer} ${lang.questions[qKey]}`;
+      setStatusMessage(`${lang.ui.heardPrefix} "${matchedRaw}"`);
+      setOrbState('speaking');
+      await speak(msg, lang.speechCode);
+      if (runIdRef.current === myRunId) setOrbState('idle');
       return;
     }
 
-    let matchedCandidate = candidates[0];
-    let parsed = { ok: false };
-    for (const cand of candidates) {
-      const attempt = parseAnswerForQuestion(cand);
-      if (attempt.ok) {
-        parsed = attempt;
-        matchedCandidate = cand;
-        break;
-      }
-      if (!parsed.invalidMessage && attempt.invalidMessage) {
-        parsed = attempt;
-      }
-    }
+    const evtIso = qKey === 'when' ? eventTime(matched.value, new Date()).toISOString() : null;
+    const displayValue = formatDisplayValue(qKey, matched.value, lang);
 
-    if (!parsed.ok) {
-      const hint = parsed.invalidMessage || lang.retry;
-      const heardPrefix = lang.ui.heardPrefix || 'Heard:';
-      setStatusMessage(`${heardPrefix} "${candidates[0]}" — ${hint}`);
-      dispatch({ type: 'FAIL_ATTEMPT', key: qKey });
-      await speak(hint, lang.speechCode);
+    // Implicit confirmation for exact/high-confidence damageType, when, crop (never numbers).
+    const canImplicit =
+      IMPLICIT_CONFIRM_KEYS.has(qKey) &&
+      !matched.needsCropConfirm &&
+      (matched.exactMatch || result.confidence >= 0.7);
+
+    if (canImplicit) {
+      setOrbState('speaking');
+      await speak(`${displayValue}. ${lang.ui.sayNoToChange}`, lang.speechCode);
+      if (runIdRef.current !== myRunId) return;
+
+      const ynRes = await listen(lang.speechCode, {
+        silenceMs: 3000,
+        maxMs: 3500,
+        onListeningChange: (on) => setOrbState(on ? 'listening' : 'idle'),
+      });
+      if (runIdRef.current !== myRunId) return;
+
+      const ynAlts = [ynRes.transcript, ...(ynRes.alternatives || [])].filter(Boolean);
+      const saidNo = ynAlts.some((c) => parseYesNo(c, lang) === 'no');
+      if (saidNo) {
+        setOrbState('idle');
+        return;
+      }
+      dispatch({
+        type: 'ANSWER',
+        raw: matchedRaw,
+        value: matched.value,
+        displayValue,
+        eventTime: evtIso,
+      });
+      dispatch({ type: 'CONFIRM' });
       return;
     }
 
     dispatch({
       type: 'ANSWER',
-      raw: matchedCandidate,
-      value: parsed.value,
-      displayValue: parsed.displayValue,
-      eventTime: parsed.eventTime,
-      truncated: parsed.truncated,
+      raw: matchedRaw,
+      value: matched.value,
+      displayValue,
+      eventTime: evtIso,
     });
-    await readBackForConfirmation(parsed);
+  };
+
+  // Turn loop: speak question -> wait onend + 500ms -> auto-listen.
+  useEffect(() => {
+    if (state.paused || state.pending || forceTyped) return;
+
+    const myRunId = ++runIdRef.current;
+    setInterimText('');
+    setStatusMessage('');
+    setTypedError('');
+    setAutoBlocked(false);
+    setButtonsOnlyConfirm(false);
+
+    let cancelled = false;
+    async function runTurn() {
+      setOrbState('speaking');
+      const res = await speak(lang.questions[qKey], lang.speechCode);
+      if (cancelled || runIdRef.current !== myRunId) return;
+
+      if (!res.spoken && res.reason === 'no-voice') {
+        setErrorBanner(lang.ui.errors['no-voice']);
+        await new Promise((r) => setTimeout(r, 1000));
+      } else {
+        await new Promise((r) => setTimeout(r, 500));
+      }
+      if (cancelled || runIdRef.current !== myRunId) return;
+
+      const listenRes = await listen(lang.speechCode, {
+        continuous: isNumeric,
+        onInterim: (txt) => setInterimText(txt),
+        onListeningChange: (on) => setOrbState(on ? 'listening' : 'idle'),
+      });
+      if (cancelled || runIdRef.current !== myRunId) return;
+      setInterimText('');
+      await handleVoiceResult(listenRes, false, myRunId);
+    }
+
+    runTurn();
+    return () => {
+      cancelled = true;
+      runIdRef.current += 1;
+      stopListening();
+      stopSpeaking();
+    };
+  }, [qKey, lang.code, state.paused, Boolean(state.pending), forceTyped]);
+
+  // Voice confirmation loop when state.pending is set.
+  useEffect(() => {
+    if (!state.pending || state.paused || !canUseMic) return;
+    const myRunId = ++runIdRef.current;
+    let cancelled = false;
+
+    async function runConfirm() {
+      const readVal = isNumeric ? spokenDigits(state.pending.displayValue) : state.pending.displayValue;
+      const prompt = `${readVal}. ${lang.confirm}`;
+
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        if (cancelled || runIdRef.current !== myRunId) return;
+        setOrbState('speaking');
+        await speak(prompt, lang.speechCode);
+        if (cancelled || runIdRef.current !== myRunId) return;
+
+        await new Promise((r) => setTimeout(r, 500));
+        if (cancelled || runIdRef.current !== myRunId) return;
+
+        const ynRes = await listen(lang.speechCode, {
+          silenceMs: 6000,
+          maxMs: 6500,
+          onListeningChange: (on) => setOrbState(on ? 'listening' : 'idle'),
+        });
+        if (cancelled || runIdRef.current !== myRunId) return;
+
+        const alts = [ynRes.transcript, ...(ynRes.alternatives || [])].filter(Boolean);
+        for (const c of alts) {
+          const yn = parseYesNo(c, lang);
+          if (yn === 'yes') {
+            dispatch({ type: 'CONFIRM' });
+            return;
+          }
+          if (yn === 'no') {
+            dispatch({ type: 'REJECT' });
+            return;
+          }
+        }
+      }
+      // After second silence, show only the buttons (never auto-advance on silence for numbers).
+      if (!cancelled && runIdRef.current === myRunId) {
+        setButtonsOnlyConfirm(true);
+        setOrbState('idle');
+      }
+    }
+
+    runConfirm();
+    return () => {
+      cancelled = true;
+      runIdRef.current += 1;
+      stopListening();
+      stopSpeaking();
+    };
+  }, [state.pending, state.paused, canUseMic]);
+
+  const handleManualMicTap = async () => {
+    if (orbState === 'listening') {
+      stopListening();
+      return;
+    }
+    stopSpeaking();
+    setAutoBlocked(false);
+    setStatusMessage('');
+    const myRunId = ++runIdRef.current;
+    await new Promise((r) => setTimeout(r, 120));
+    const res = await listen(lang.speechCode, {
+      continuous: isNumeric,
+      onInterim: (txt) => setInterimText(txt),
+      onListeningChange: (on) => setOrbState(on ? 'listening' : 'idle'),
+    });
+    setInterimText('');
+    await handleVoiceResult(res, true, myRunId);
   };
 
   const handleTypedSubmit = async (rawValue) => {
@@ -280,171 +315,152 @@ export default function QuestionScreen({ state, lang, dispatch, greetingPromiseR
       setTypedError(lang.ui.emptyTyped);
       return;
     }
-    const parsed = parseAnswerForQuestion(trimmed);
-    if (!parsed.ok) {
-      setTypedError(parsed.invalidMessage || lang.ui.emptyTyped);
+    const rel = checkRelevance(qKey, trimmed, lang);
+    if (!rel.relevant) {
+      setTypedError(lang.ui.notAnAnswer);
       return;
     }
     setTypedError('');
+    const evtIso = qKey === 'when' ? eventTime(rel.value, new Date()).toISOString() : null;
     dispatch({
       type: 'ANSWER',
       raw: trimmed,
-      value: parsed.value,
-      displayValue: parsed.displayValue,
-      eventTime: parsed.eventTime,
-      truncated: parsed.truncated,
+      value: rel.value,
+      displayValue: formatDisplayValue(qKey, rel.value, lang),
+      eventTime: evtIso,
     });
-    await readBackForConfirmation(parsed);
   };
 
-  const showCountdown = Boolean(state.answers.eventTime) && state.questionIndex > 1;
   const total = QUESTION_ORDER.length;
   const current = state.questionIndex;
-  const srProgress = lang.ui.questionProgress
-    .replace('{current}', String(current + 1))
-    .replace('{total}', String(total));
+  const showCountdown = Boolean(state.answers.eventTime) && state.questionIndex > 1;
 
   return (
     <div className="flex flex-col gap-4">
+      {/* Top progress bar + Pause/Resume */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="h-2 flex-1 overflow-hidden rounded-full bg-stone-200">
+          <div
+            className="h-full bg-[#1F7A4D] transition-all"
+            style={{ width: `${Math.round(((current + 1) / total) * 100)}%` }}
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => dispatch({ type: 'SET_PAUSED', paused: !state.paused })}
+          className="min-h-[56px] shrink-0 rounded-xl border border-[#17231C]/30 bg-[#FAFAF7] px-4 py-2 text-xl font-medium text-[#17231C]"
+        >
+          {state.paused ? lang.ui.resumeLabel : lang.ui.pauseLabel}
+        </button>
+      </div>
+
       {showCountdown ? (
-        <CountdownCard
-          eventDate={state.answers.eventTime}
-          lang={lang}
-          onVoiceNotice={(msg) => setErrorBanner(msg)}
-        />
+        <CountdownCard eventDate={state.answers.eventTime} lang={lang} />
       ) : null}
 
       {errorBanner ? (
-        <p
-          role="alert"
-          aria-live="assertive"
-          className="rounded-xl border-2 border-red-700 bg-red-50 px-4 py-3 text-xl font-semibold text-red-950"
-        >
+        <p role="alert" aria-live="assertive" className="rounded-xl bg-[#B93A26]/10 px-4 py-3 text-xl font-bold text-[#B93A26]">
           {errorBanner}
         </p>
       ) : null}
 
       {!state.pending ? (
-        <section className="flex flex-col gap-4 rounded-2xl border-2 border-stone-300 bg-white p-5 shadow-sm">
-          <ProgressDots current={current} total={total} srText={srProgress} />
+        <section className="flex flex-col items-center gap-5 py-2 text-center">
+          <h2 className="text-3xl font-bold leading-snug text-[#17231C]">
+            {lang.questions[qKey]}
+          </h2>
 
-          <div className="flex items-start justify-between gap-3">
-            <h2 className="flex-1 text-2xl font-extrabold leading-snug text-stone-950">
-              {lang.questions[qKey]}
-            </h2>
-            <button
-              type="button"
-              aria-label={lang.ui.listenAgain}
-              onClick={() => speak(lang.questions[qKey], lang.speechCode)}
-              className="min-h-[56px] min-w-[56px] shrink-0 rounded-xl border-2 border-stone-400 bg-stone-50 p-3 text-2xl hover:bg-stone-100"
-            >
-              🔊
-            </button>
-          </div>
-
-          {listening && interimText ? (
-            <p
-              aria-live="polite"
-              className="rounded-xl bg-emerald-50 px-4 py-3 text-center text-xl italic text-emerald-950"
-            >
+          {interimText ? (
+            <p aria-live="polite" className="rounded-xl bg-[#F5B700]/20 px-4 py-3 text-xl italic text-[#17231C]">
               {interimText}
             </p>
           ) : null}
 
           {statusMessage ? (
-            <p
-              role="status"
-              aria-live="polite"
-              className="rounded-xl border-2 border-amber-700 bg-amber-50 px-4 py-3 text-xl font-semibold text-amber-950"
-            >
+            <p role="status" aria-live="polite" className="rounded-xl bg-[#F5B700]/20 px-4 py-3 text-xl font-medium text-[#17231C]">
               {statusMessage}
             </p>
           ) : null}
 
           {!forceTyped ? (
             <MicButton
-              listening={listening}
-              disabled={!canUseMic}
-              tapLabel={lang.ui.tapToSpeak}
+              listening={orbState === 'listening'}
+              orbState={orbState}
+              disabled={!canUseMic || state.paused}
+              tapLabel={autoBlocked ? lang.ui.tapToSpeak : lang.ui.tapToSpeak}
               listeningLabel={lang.ui.listening}
-              onClick={handleVoiceAnswer}
+              onClick={handleManualMicTap}
             />
           ) : (
-            <TypedInput
-              questionKey={qKey}
-              lang={lang}
-              submitLabel={lang.ui.submitTyped}
-              micLabel={lang.ui.useMicInstead}
-              canUseMic={canUseMic}
-              errorText={typedError}
-              onSubmit={handleTypedSubmit}
-              onUseMic={() => {
-                dispatch({ type: 'DISABLE_TYPED_MODE', key: qKey });
-                setShowTyped(false);
-              }}
-            />
+            <div className="w-full text-left">
+              <TypedInput
+                questionKey={qKey}
+                lang={lang}
+                submitLabel={lang.ui.submitTyped}
+                micLabel={lang.ui.useMicInstead}
+                canUseMic={canUseMic}
+                errorText={typedError}
+                onSubmit={handleTypedSubmit}
+                onUseMic={() => {
+                  dispatch({ type: 'DISABLE_TYPED_MODE', key: qKey });
+                  setShowTyped(false);
+                }}
+              />
+            </div>
           )}
 
-          {!forceTyped && canUseMic && !listening ? (
+          {!forceTyped && canUseMic && orbState !== 'listening' ? (
             <button
               type="button"
               onClick={() => setShowTyped(true)}
-              className="min-h-[56px] w-full rounded-xl px-4 py-2 text-center text-xl font-semibold text-stone-700 underline underline-offset-4 hover:bg-stone-100 hover:text-stone-950"
+              className="min-h-[56px] px-4 py-2 text-xl font-medium text-[#17231C] underline underline-offset-4"
             >
               {lang.ui.typeInstead}
             </button>
           ) : null}
         </section>
       ) : (
-        <section className="flex flex-col gap-4 rounded-2xl border-2 border-emerald-800 bg-emerald-50 p-5 shadow-sm">
-          <p className="text-center text-xl font-semibold text-stone-800">
-            {lang.ui.understoodLabel}
-          </p>
-          <p className="break-words text-center text-4xl font-extrabold leading-tight text-emerald-950">
+        <section className="flex flex-col gap-5 py-4 text-center">
+          <p className="text-xl font-medium text-[#17231C]/70">{lang.ui.understoodLabel}</p>
+          <p className="break-words text-4xl font-bold text-[#17231C]">
             {state.pending.displayValue}
           </p>
-          {state.pending.truncated ? (
-            <p className="text-center text-xl font-medium text-amber-950">
-              {lang.ui.truncatedLast4Note}
-            </p>
+          {!buttonsOnlyConfirm ? (
+            <p className="text-xl font-medium text-[#17231C]">{lang.confirm}</p>
           ) : null}
-          <p className="text-center text-xl font-medium text-stone-900">{lang.confirm}</p>
 
-          <div className="grid grid-cols-1 gap-3">
+          <div className="grid grid-cols-2 gap-4 pt-2">
             <button
               type="button"
               onClick={() => dispatch({ type: 'CONFIRM' })}
-              className="min-h-[68px] w-full rounded-2xl border-2 border-emerald-950 bg-emerald-800 px-5 py-3 text-2xl font-bold text-white transition-transform hover:bg-emerald-900 active:scale-95"
+              className="flex min-h-[72px] items-center justify-center gap-2 rounded-2xl bg-[#1F7A4D] px-5 py-4 text-2xl font-bold text-[#FAFAF7]"
             >
-              {lang.ui.confirmYes}
+              ✓ {lang.ui.confirmYes}
             </button>
             <button
               type="button"
-              onClick={async () => {
-                dispatch({ type: 'REJECT' });
-                await speak(lang.questions[qKey], lang.speechCode);
-              }}
-              className="min-h-[68px] w-full rounded-2xl border-2 border-red-900 bg-white px-5 py-3 text-2xl font-bold text-red-950 transition-transform hover:bg-red-50 active:scale-95"
+              onClick={() => dispatch({ type: 'REJECT' })}
+              className="flex min-h-[72px] items-center justify-center gap-2 rounded-2xl bg-[#B93A26] px-5 py-4 text-2xl font-bold text-[#FAFAF7]"
             >
-              {lang.ui.confirmNo}
+              ✗ {lang.ui.confirmNo}
             </button>
           </div>
         </section>
       )}
 
       {!state.pending ? (
-        <div className="flex items-center justify-between gap-3 px-1 pb-2">
+        <div className="flex items-center justify-between pt-2">
           <button
             type="button"
             onClick={() => dispatch({ type: 'BACK' })}
-            className="min-h-[56px] rounded-xl px-4 py-2 text-xl font-semibold text-stone-700 underline underline-offset-4 hover:bg-stone-100 hover:text-stone-950"
+            className="min-h-[56px] px-4 py-2 text-xl font-medium text-[#17231C] underline underline-offset-4"
           >
             {lang.ui.back}
           </button>
           <button
             type="button"
             onClick={() => dispatch({ type: 'SKIP' })}
-            className="min-h-[56px] rounded-xl px-4 py-2 text-xl font-semibold text-stone-700 underline underline-offset-4 hover:bg-stone-100 hover:text-stone-950"
+            className="min-h-[56px] px-4 py-2 text-xl font-medium text-[#17231C] underline underline-offset-4"
           >
             {lang.ui.iDontKnow}
           </button>

@@ -170,12 +170,13 @@ describe('parseYesNo', () => {
 });
 
 describe('parseDamage', () => {
-  it('maps hail, flood, landslide, other, and empty', () => {
+  it('maps hail, flood, landslide, other, and unmatched/empty to null', () => {
     expect(parseDamage('వడగళ్ళు పడి పంట పాడైంది', teFixture)).toBe('hail');
     expect(parseDamage('Vadagallu padi panta paadaipoyindi', teFixture)).toBe('hail');
     expect(parseDamage('बाढ़ से नुकसान', hiFixture)).toBe('flood');
     expect(parseDamage('landslide on my hill field', teFixture)).toBe('landslide');
-    expect(parseDamage('wild pigs ate crop', teFixture)).toBe('other');
+    expect(parseDamage('something else', teFixture)).toBe('other');
+    expect(parseDamage('wild pigs ate crop', teFixture)).toBeNull();
     expect(parseDamage('um uh', teFixture)).toBeNull();
   });
 });

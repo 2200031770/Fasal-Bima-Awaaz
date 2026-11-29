@@ -21,6 +21,8 @@ describe('flowReducer', () => {
 
     let state = createInitialState('en');
     state = flowReducer(state, { type: 'SELECT_LANGUAGE', languageCode: 'te' });
+    expect(state.step).toBe('start');
+    state = flowReducer(state, { type: 'START_SESSION' });
     expect(state.step).toBe('question');
     expect(currentQuestionKey(state)).toBe('damageType');
 
@@ -45,6 +47,7 @@ describe('flowReducer', () => {
 
     // Walk through all 8 questions (mixing confirm and skip)
     state = flowReducer(state, { type: 'SELECT_LANGUAGE', languageCode: 'hi' });
+    state = flowReducer(state, { type: 'START_SESSION' });
     for (let i = 0; i < QUESTION_ORDER.length; i += 1) {
       if (i === 4) {
         state = flowReducer(state, { type: 'SKIP' });

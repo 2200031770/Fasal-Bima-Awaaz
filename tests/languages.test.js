@@ -14,15 +14,18 @@ const REQUIRED_QUESTIONS = [
   'bankLast4',
 ];
 
-const ALL_LANG_CODES = ['te', 'hi', 'en', 'ta', 'kn', 'mr', 'bn', 'gu', 'ml', 'pa'];
+const ALL_LANG_CODES = [
+  'te', 'hi', 'en', 'mr', 'ta', 'kn', 'bn', 'gu', 'ml', 'pa', 'ur', 'ne', 'or', 'as',
+];
 
 describe('languages config', () => {
-  it('defines all 10 languages as full (no beta)', () => {
+  it('defines all 14 configured languages with reviewStatus', () => {
     expect(ALL_LANGUAGES.map((l) => l.code).sort()).toEqual([...ALL_LANG_CODES].sort());
-    expect(FULL_LANGUAGES.length).toBe(10);
+    expect(FULL_LANGUAGES.length).toBe(14);
     expect(BETA_LANGUAGES.length).toBe(0);
     for (const lang of ALL_LANGUAGES) {
       expect(lang.status).toBe('full');
+      expect(['draft', 'unreviewed', 'unverified']).toContain(lang.reviewStatus);
     }
   });
 

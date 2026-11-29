@@ -1,15 +1,32 @@
 @import "tailwindcss";
 
+:root {
+  --bg-chalk: #fafaf7;
+  --text-ink: #17231c;
+  --accent-field: #1f7a4d;
+  --accent-sun: #f5b700;
+  --accent-clay: #b93a26;
+}
+
 @layer base {
   html {
     font-size: 16px;
+    font-family: system-ui, "Noto Sans", sans-serif;
   }
 
   body {
     font-size: 20px;
     line-height: 1.5;
-    background-color: #fafaf9;
-    color: #0c0a09;
+    background-color: var(--bg-chalk);
+    color: var(--text-ink);
     overflow-x: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

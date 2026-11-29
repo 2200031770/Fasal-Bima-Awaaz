@@ -32,7 +32,9 @@ export function createInitialState(initialLanguage = 'en') {
     missing: [],
     pending: null,
     failures: {},
+    rejects: {},
     typedMode: {},
+    paused: false,
     farmerName: '',
     stateName: '',
     isDemo: false,
@@ -62,9 +64,45 @@ export function flowReducer(state, action) {
       return {
         ...state,
         languageCode: action.languageCode,
-        step: action.keepStep ? state.step : 'question',
+        step: action.keepStep ? state.step : 'start',
         questionIndex: action.keepStep ? state.questionIndex : 0,
         pending: null,
+        paused: false,
+      };
+    }
+
+    case 'START_SESSION': {
+      return {
+        ...state,
+        step: 'question',
+        questionIndex: 0,
+        pending: null,
+        paused: false,
+      };
+    }
+
+    case 'SET_PAUSED': {
+      return {
+        ...state,
+        paused: Boolean(action.paused),
+      };
+    }
+
+    case 'REJECT_ANSWER': {
+      const key = action.key || currentQuestionKey(state);
+      if (!key) return state;
+      const count = (state.rejects[key] || 0) + 1;
+      return {
+        ...state,
+        pending: null,
+        rejects: {
+          ...state.rejects,
+          [key]: count,
+        },
+        typedMode: {
+          ...state.typedMode,
+          [key]: count >= 2 ? true : Boolean(state.typedMode[key]),
+        },
       };
     }
 

@@ -15,13 +15,18 @@ export default function CountdownCard({ eventDate, lang, onVoiceNotice }) {
   const info = getCountdown(eventDate, now);
   const leftText = formatLeft(info);
   const labels = lang.ui.countdown;
+  const hoursLeft = Math.max(0, Math.min(72, info.hoursLeft ?? 0));
+  const pct = Math.round((hoursLeft / 72) * 100);
+  const radius = 26;
+  const circ = 2 * Math.PI * radius;
+  const offset = circ - (pct / 100) * circ;
 
-  const toneClass =
+  const ringColor =
     info.status === 'expired'
-      ? 'border-red-800 bg-red-50 text-red-950'
+      ? '#B93A26'
       : info.status === 'urgent'
-      ? 'border-amber-800 bg-amber-100 text-amber-950'
-      : 'border-emerald-800 bg-emerald-50 text-emerald-950';
+      ? '#F5B700'
+      : '#1F7A4D';
 
   const handleSpeak = async () => {
     const message =
@@ -37,23 +42,39 @@ export default function CountdownCard({ eventDate, lang, onVoiceNotice }) {
   return (
     <section
       aria-live="polite"
-      className={`rounded-2xl border-2 p-4 shadow-sm ${toneClass}`}
+      className="flex items-center justify-between gap-4 rounded-2xl border border-[#17231C]/15 bg-[#FAFAF7] p-4"
     >
-      <p className="text-xl font-semibold">{labels.title}</p>
-      <p className="mt-1 text-3xl font-extrabold tracking-tight">{leftText}</p>
-      <p className="mt-1 text-xl">{labels.leftSuffix}</p>
-      {info.status === 'urgent' ? (
-        <p className="mt-2 text-xl font-bold">{labels.urgent}</p>
-      ) : null}
-      {info.status === 'expired' ? (
-        <p className="mt-2 text-xl font-bold">{labels.expired}</p>
-      ) : null}
+      <div className="flex items-center gap-3">
+        <svg className="h-16 w-16 shrink-0 -rotate-90" viewBox="0 0 64 64" aria-hidden="true">
+          <circle cx="32" cy="32" r={radius} fill="none" stroke="#E5E5E0" strokeWidth="6" />
+          <circle
+            cx="32"
+            cy="32"
+            r={radius}
+            fill="none"
+            stroke={ringColor}
+            strokeWidth="6"
+            strokeDasharray={circ}
+            strokeDashoffset={offset}
+            strokeLinecap="round"
+          />
+        </svg>
+        <div>
+          <p className="text-3xl font-bold tracking-tight text-[#17231C]">{leftText}</p>
+          <p className="text-xl text-[#17231C]/75">{labels.leftSuffix}</p>
+        </div>
+      </div>
+
       <button
         type="button"
         onClick={handleSpeak}
-        className="mt-3 min-h-[56px] w-full rounded-xl border-2 border-stone-900 bg-white px-4 py-3 text-xl font-bold text-stone-950 hover:bg-stone-100"
+        aria-label={labels.readTimeLeft}
+        className="min-h-[56px] min-w-[56px] shrink-0 rounded-xl border border-[#17231C]/20 bg-white px-3 py-2 text-xl font-bold text-[#17231C]"
       >
-        {labels.readTimeLeft}
+        <svg className="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+        </svg>
       </button>
     </section>
   );

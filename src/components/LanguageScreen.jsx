@@ -1,11 +1,11 @@
+import { useState } from 'react';
 import { ALL_LANGUAGES } from '../config/languages.js';
-import { listReports } from '../lib/storage.js';
+import { loadSavedLanguage } from '../lib/storage.js';
 
 /**
- * Full-screen language picker.
- * - All 10 Indian languages shown cleanly with native script first.
- * - No beta warnings.
- * - Saved reports shown only when the farmer already saved one on this device.
+ * 2-column native-script language picker.
+ * Last-used language is pinned first.
+ * Unreviewed languages show a small marker.
  */
 export default function LanguageScreen({
   currentLang,
@@ -13,71 +13,85 @@ export default function LanguageScreen({
   onTryDemo,
   onNavigateHash,
 }) {
-  const savedCount = listReports().length;
+  const [moreOpen, setMoreOpen] = useState(false);
+  const lastCode = loadSavedLanguage();
+
+  const sortedLanguages = [...ALL_LANGUAGES].sort((a, b) => {
+    if (a.code === lastCode) return -1;
+    if (b.code === lastCode) return 1;
+    return 0;
+  });
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="pt-2 pb-1 text-center">
-        <h1 className="text-3xl font-extrabold text-emerald-900">🌾 {currentLang.ui.appName}</h1>
-        <p className="mt-1 text-xl font-medium text-stone-800">
+    <div className="flex flex-col gap-5">
+      <div className="pt-2 text-center">
+        <h1 className="text-3xl font-bold text-[#17231C]">{currentLang.ui.appName}</h1>
+        <p className="mt-1 text-xl font-medium text-[#17231C]/80">
           {currentLang.ui.chooseLanguage}
         </p>
       </div>
 
-      <div className="flex flex-col gap-3">
-        {ALL_LANGUAGES.map((lang) => (
+      <div className="grid grid-cols-2 gap-3">
+        {sortedLanguages.map((lang) => (
           <button
             key={lang.code}
             type="button"
             onClick={() => onSelectLanguage(lang.code)}
-            className="flex min-h-[72px] w-full items-center justify-between rounded-2xl border-2 border-emerald-950 bg-emerald-800 px-5 py-4 text-left shadow-sm transition-transform hover:bg-emerald-900 active:scale-95"
+            className="flex min-h-[68px] flex-col items-center justify-center rounded-2xl border border-[#1F7A4D] bg-[#FAFAF7] px-3 py-3 text-center transition hover:bg-[#1F7A4D]/10 focus:outline-none focus:ring-4 focus:ring-[#1F7A4D]"
           >
-            <span className="text-2xl font-extrabold leading-tight text-white">
-              {lang.name}
-            </span>
-            <span className="ml-3 shrink-0 text-xl font-medium text-emerald-100">
-              {lang.englishName}
-            </span>
+            <span className="text-2xl font-bold text-[#17231C]">{lang.name}</span>
+            {lang.reviewStatus === 'unreviewed' || lang.reviewStatus === 'unverified' ? (
+              <span className="text-xl text-[#17231C]/60">({lang.reviewStatus})</span>
+            ) : null}
           </button>
         ))}
       </div>
 
-      {savedCount > 0 ? (
-        <a
-          href="#/reports"
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigateHash('#/reports');
-          }}
-          className="flex min-h-[56px] w-full items-center justify-center rounded-2xl border-2 border-stone-800 bg-white px-4 py-3 text-xl font-bold text-stone-950 hover:bg-stone-100"
-        >
-          📋 {currentLang.ui.myReportsLink} ({savedCount})
-        </a>
-      ) : null}
-
-      <div className="grid grid-cols-2 gap-3 pt-1">
+      <div className="pt-2">
         <button
           type="button"
-          onClick={onTryDemo}
-          className="min-h-[56px] rounded-xl border-2 border-stone-400 bg-white px-3 py-2 text-xl font-semibold text-stone-900 hover:bg-stone-100"
+          onClick={() => setMoreOpen((v) => !v)}
+          className="min-h-[56px] w-full rounded-xl border border-[#17231C]/20 bg-[#FAFAF7] px-4 py-2 text-xl font-medium text-[#17231C]"
         >
-          {currentLang.ui.tryDemo}
+          {currentLang.ui.moreLabel || 'More'}
         </button>
-        <a
-          href="#/check"
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigateHash('#/check');
-          }}
-          className="flex min-h-[56px] items-center justify-center rounded-xl border-2 border-stone-400 bg-white px-3 py-2 text-center text-xl font-semibold text-stone-900 hover:bg-stone-100"
-        >
-          {currentLang.ui.voiceCheckLink}
-        </a>
+
+        {moreOpen ? (
+          <div className="mt-2 flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={onTryDemo}
+              className="min-h-[56px] w-full rounded-xl border border-[#17231C]/20 bg-white px-4 py-2 text-xl font-medium text-[#17231C]"
+            >
+              {currentLang.ui.tryDemo}
+            </button>
+            <a
+              href="#/check"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigateHash('#/check');
+              }}
+              className="flex min-h-[56px] items-center justify-center rounded-xl border border-[#17231C]/20 bg-white px-4 py-2 text-xl font-medium text-[#17231C]"
+            >
+              {currentLang.ui.voiceCheckLink}
+            </a>
+            <a
+              href="#/reports"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigateHash('#/reports');
+              }}
+              className="flex min-h-[56px] items-center justify-center rounded-xl border border-[#17231C]/20 bg-white px-4 py-2 text-xl font-medium text-[#17231C]"
+            >
+              {currentLang.ui.myReportsLink}
+            </a>
+          </div>
+        ) : null}
       </div>
 
-      <p className="mt-1 pb-4 text-center text-xl font-medium text-stone-700">
+      <footer className="pb-4 text-center text-xl text-[#17231C]/70">
         {currentLang.ui.disclaimer}
-      </p>
+      </footer>
     </div>
   );
 }

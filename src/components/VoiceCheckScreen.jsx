@@ -81,6 +81,28 @@ export default function VoiceCheckScreen({ lang, onBackHome }) {
     });
   };
 
+  const handleCopyReport = async () => {
+    const ua = typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown';
+    const lines = [
+      `Device: ${ua}`,
+      `Secure: ${secure}, Recognition: ${recSupported}, Synthesis: ${synthSupported}`,
+      '| Language | Code | Voice |',
+      '|---|---|---|',
+      ...FULL_LANGUAGES.map((item) => {
+        const v = voicesStatus[item.speechCode];
+        return `| ${item.englishName} | ${item.speechCode} | ${v || 'none'} |`;
+      }),
+    ];
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(lines.join('\n'));
+        setSpeakStatus('Device report copied.');
+      }
+    } catch {
+      setSpeakStatus('Could not copy report.');
+    }
+  };
+
   const vc = lang.ui.voiceCheck;
 
   return (
@@ -187,6 +209,14 @@ export default function VoiceCheckScreen({ lang, onBackHome }) {
           </div>
         ) : null}
       </section>
+
+      <button
+        type="button"
+        onClick={handleCopyReport}
+        className="min-h-[56px] w-full rounded-xl border border-[#1F7A4D] bg-[#FAFAF7] px-4 py-3 text-xl font-bold text-[#1F7A4D]"
+      >
+        Copy device report
+      </button>
 
       <button
         type="button"

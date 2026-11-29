@@ -5,6 +5,7 @@ import { loadSavedLanguage, saveLanguagePreference } from './lib/storage.js';
 import { speak, stopListening, stopSpeaking } from './lib/speech.js';
 import Banner from './components/Banner.jsx';
 import LanguageScreen from './components/LanguageScreen.jsx';
+import StartScreen from './components/StartScreen.jsx';
 import QuestionScreen from './components/QuestionScreen.jsx';
 import SummaryScreen from './components/SummaryScreen.jsx';
 import ReportsScreen from './components/ReportsScreen.jsx';
@@ -134,12 +135,17 @@ export default function App() {
               onTryDemo={handleTryDemo}
               onNavigateHash={navigateHash}
             />
+          ) : state.step === 'start' ? (
+            <StartScreen
+              lang={lang}
+              onStart={() => dispatch({ type: 'START_SESSION' })}
+              onBack={() => dispatch({ type: 'RESET', languageCode: state.languageCode })}
+            />
           ) : state.step === 'question' ? (
             <QuestionScreen
               state={state}
               lang={lang}
               dispatch={dispatch}
-              greetingPromiseRef={greetingPromiseRef}
             />
           ) : (
             <SummaryScreen

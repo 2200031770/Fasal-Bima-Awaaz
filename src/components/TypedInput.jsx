@@ -43,17 +43,43 @@ export default function TypedInput({
           <p className="text-xl font-semibold text-stone-700">{lang.ui.quickPickHint}</p>
           <div className="grid grid-cols-1 gap-2">
             {[
-              { emoji: '🌨️', label: dl.hail },
-              { emoji: '🌊', label: dl.flood },
-              { emoji: '⛰️', label: dl.landslide },
+              {
+                key: 'hail',
+                label: dl.hail,
+                icon: (
+                  <svg className="h-7 w-7 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" />
+                    <path d="M8 19v1" /><path d="M12 17v1" /><path d="M16 19v1" />
+                  </svg>
+                ),
+              },
+              {
+                key: 'flood',
+                label: dl.flood,
+                icon: (
+                  <svg className="h-7 w-7 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M2 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+                    <path d="M2 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
+                  </svg>
+                ),
+              },
+              {
+                key: 'landslide',
+                label: dl.landslide,
+                icon: (
+                  <svg className="h-7 w-7 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="m3 20 8-14 5 8 5-3v9H3Z" />
+                  </svg>
+                ),
+              },
             ].map((opt) => (
               <button
-                key={opt.label}
+                key={opt.key}
                 type="button"
                 onClick={() => onSubmit(opt.label)}
-                className="flex min-h-[60px] w-full items-center gap-3 rounded-xl border-2 border-emerald-800 bg-emerald-50 px-4 py-3 text-left text-xl font-bold text-stone-950 hover:bg-emerald-100"
+                className="flex min-h-[60px] w-full items-center gap-3 rounded-xl border border-[#1F7A4D] bg-[#FAFAF7] px-4 py-3 text-left text-xl font-bold text-[#17231C] hover:bg-[#1F7A4D]/10"
               >
-                <span aria-hidden="true" className="text-2xl">{opt.emoji}</span>
+                <span aria-hidden="true" className="text-[#1F7A4D]">{opt.icon}</span>
                 <span>{opt.label}</span>
               </button>
             ))}
