@@ -709,6 +709,7 @@ function mergeDamage(native) {
     hail: [...(native?.hail || []), ...ENGLISH.damage.hail],
     flood: [...(native?.flood || []), ...ENGLISH.damage.flood],
     landslide: [...(native?.landslide || []), ...ENGLISH.damage.landslide],
+    other: [...(native?.other || []), ...ENGLISH.damage.other],
   };
 }
 function mergeCrops(native) {
@@ -818,7 +819,7 @@ export const MARATHI = makeFullLanguage({
   },
   when: { today: ['आज', 'aaj'], yesterday: ['काल', 'kaal'], twoDaysAgo: ['परवा', 'परवा दिवशी', '2 दिवसांपूर्वी', '2 दिवस आधी', 'parva'] },
   timeOfDay: { morning: ['सकाळी', 'sakali'], afternoon: ['दुपारी', 'dupari'], evening: ['संध्याकाळी', 'sandhyakali'], night: ['रात्री', 'ratri'] },
-  damage: { hail: ['गारपीट', 'गारा', 'garpit'], flood: ['पूर', 'पाणी', 'pur'], landslide: ['भूस्खलन', 'दरड', 'bhuskhalan'] },
+  damage: { hail: ['गारपीट', 'गारा', 'garpit'], flood: ['पूर', 'पाणी', 'pur'], landslide: ['भूस्खलन', 'दरड', 'bhuskhalan'], other: ['इतर', 'दुसरे'] },
   crops: { paddy: ['धान', 'तांदूळ', 'भाताचे', 'dhaan'], cotton: ['कापूस', 'कापसाचे', 'kapus'], wheat: ['गहू', 'gahu'], onion: ['कांदा', 'kanda'], soybean: ['सोयाबीन', 'soyabean'], sugarcane: ['ऊस', 'oos'] },
 });
 
@@ -921,7 +922,7 @@ export const TAMIL = makeFullLanguage({
   },
   when: { today: ['இன்று', 'இன்னைக்கு', 'indru', 'innaiku'], yesterday: ['நேற்று', 'நேத்து', 'neetru', 'nethu'], twoDaysAgo: ['இரண்டு நாட்கள் முன்', '2 நாட்கள் முன்', '2 நாள் முன்னாடி', 'முந்தாநாள்', 'munnadi'] },
   timeOfDay: { morning: ['காலை', 'காலையில', 'kaalai'], afternoon: ['பிற்பகல்', 'மதியம்', 'pirpagal', 'madiyam'], evening: ['மாலை', 'சாயங்காலம்', 'maalai'], night: ['இரவு', 'ராத்திரி', 'iravu'] },
-  damage: { hail: ['கல் மழை', 'ஆலங்கட்டி', 'kal mazhai'], flood: ['வெள்ளம்', 'தண்ணீர்', 'vellam'], landslide: ['நிலச்சரிவு', 'மண்சரிவு', 'nilachariv'] },
+  damage: { hail: ['கல் மழை', 'ஆலங்கட்டி', 'kal mazhai'], flood: ['வெள்ளம்', 'தண்ணீர்', 'vellam'], landslide: ['நிலச்சரிவு', 'மண்சரிவு', 'nilachariv'], other: ['மற்றவை', 'வேறு'] },
   crops: { paddy: ['நெல்', 'அரிசி', 'nel', 'arisi'], cotton: ['பருத்தி', 'parutti'], wheat: ['கோதுமை', 'godhumai'], sugarcane: ['கரும்பு', 'karumbu'], groundnut: ['நிலக்கடலை', 'வேர்க்கடலை'], maize: ['மக்காச்சோளம்'] },
 });
 
@@ -1023,7 +1024,7 @@ export const KANNADA = makeFullLanguage({
   },
   when: { today: ['ಇಂದು', 'ಈಗ', 'indu'], yesterday: ['ನಿನ್ನೆ', 'ninne'], twoDaysAgo: ['ಎರಡು ದಿನ ಹಿಂದೆ', '2 ದಿನ ಹಿಂದೆ', '2 ದಿನದ ಹಿಂದೆ', 'ಮೊನ್ನೆ', 'monne'] },
   timeOfDay: { morning: ['ಬೆಳಿಗ್ಗೆ', 'ಬೆಳಗ್ಗೆ', 'beligge'], afternoon: ['ಮಧ್ಯಾಹ್ನ', 'madhyahna'], evening: ['ಸಂಜೆ', 'sanje'], night: ['ರಾತ್ರಿ', 'raatri'] },
-  damage: { hail: ['ಆಲಿಕಲ್ಲು', 'ಆಲಿಕಲ್ಲು ಮಳೆ', 'alikal'], flood: ['ಪ್ರವಾಹ', 'ನೆರೆ', 'ನೀರು', 'pravaha'], landslide: ['ಭೂಕುಸಿತ', 'ಗುಡ್ಡ ಕುಸಿತ', 'bhookusita'] },
+  damage: { hail: ['ಆಲಿಕಲ್ಲು', 'ಆಲಿಕಲ್ಲು ಮಳೆ', 'alikal'], flood: ['ಪ್ರವಾಹ', 'ನೆರೆ', 'ನೀರು', 'pravaha'], landslide: ['ಭೂಕುಸಿತ', 'ಗುಡ್ಡ ಕುಸಿತ', 'bhookusita'], other: ['ಇತರೆ', 'ಬೇರೆ'] },
   crops: { paddy: ['ಭತ್ತ', 'bhatta'], cotton: ['ಹತ್ತಿ', 'hatti'], wheat: ['ಗೋಧಿ', 'godhi'], sugarcane: ['ಕಬ್ಬು', 'kabbu'], maize: ['ಮೆಕ್ಕೆಜೋಳ'], groundnut: ['ಕಡಲೆಕಾಯಿ', 'ಶೇಂಗಾ'], jowar: ['ಜೋಳ'] },
 });
 
@@ -1125,7 +1126,7 @@ export const BENGALI = makeFullLanguage({
   },
   when: { today: ['আজ', 'aaj'], yesterday: ['গতকাল', 'কাল', 'gotokal'], twoDaysAgo: ['দুইদিন আগে', '2 দিন আগে', '২ দিন আগে', 'পরশু', 'dui din age'] },
   timeOfDay: { morning: ['সকাল', 'sokal'], afternoon: ['দুপুর', 'dupur'], evening: ['বিকাল', 'সন্ধ্যা', 'bikaal'], night: ['রাত', 'রাত্রি', 'raat'] },
-  damage: { hail: ['শিলাবৃষ্টি', 'শিলা', 'shilabrishti'], flood: ['বন্যা', 'জল', 'পানি', 'banya'], landslide: ['ভূমিধস', 'পাহাড় ধস', 'bhumidhosh'] },
+  damage: { hail: ['শিলাবৃষ্টি', 'শিলা', 'shilabrishti'], flood: ['বন্যা', 'জল', 'পানি', 'banya'], landslide: ['ভূমিধস', 'পাহাড় ধস', 'bhumidhosh'], other: ['অন্যান্য', 'অন্য'] },
   crops: { paddy: ['ধান', 'dhaan'], cotton: ['তুলা', 'tula'], wheat: ['গম', 'gom'], jute: ['পাট', 'pat'], potato: ['আলু'], mustard: ['সরিষা'], maize: ['ভুট্টা'] },
 });
 
@@ -1227,7 +1228,7 @@ export const GUJARATI = makeFullLanguage({
   },
   when: { today: ['આજ', 'આજે', 'aaj'], yesterday: ['ગઈ કાલ', 'ગઈકાલે', 'gaai kaal'], twoDaysAgo: ['બે દિવસ પહેલાં', '2 દિવસ પહેલાં', '2 દિવસ પહેલા', 'પરમ દિવસે', 'parsho'] },
   timeOfDay: { morning: ['સવારે', 'savare'], afternoon: ['બપોરે', 'bapore'], evening: ['સાંજે', 'saanje'], night: ['રાતે', 'રાત્રે', 'raate'] },
-  damage: { hail: ['કરા', 'કરા પડ્યા', 'kara'], flood: ['પૂર', 'પાણી', 'pur'], landslide: ['ભૂસ્ખલન', 'bhuskhalan'] },
+  damage: { hail: ['કરા', 'કરા પડ્યા', 'kara'], flood: ['પૂર', 'પાણી', 'pur'], landslide: ['ભૂસ્ખલન', 'bhuskhalan'], other: ['અન્ય', 'બીજું'] },
   crops: { paddy: ['ડાંગર', 'ચોખા', 'daangar'], cotton: ['કપાસ', 'kapas'], wheat: ['ઘઉં', 'ghau'], groundnut: ['મગફળી', 'magfali'], bajra: ['બાજરી'], onion: ['ડુંગળી'] },
 });
 
@@ -1329,7 +1330,7 @@ export const MALAYALAM = makeFullLanguage({
   },
   when: { today: ['ഇന്ന്', 'innu'], yesterday: ['ഇന്നലെ', 'innale'], twoDaysAgo: ['രണ്ട് ദിവസം മുമ്പ്', '2 ദിവസം മുമ്പ്', '2 ദിവസം മുൻപ്', 'മിനിഞ്ഞാന്ന്', 'munnilathe'] },
   timeOfDay: { morning: ['രാവിലെ', 'ravile'], afternoon: ['ഉച്ചക്ക്', 'uchakku'], evening: ['വൈകിട്ട്', 'വൈകുന്നേരം', 'vaikittu'], night: ['രാത്രി', 'raathri'] },
-  damage: { hail: ['ആലിപ്പഴം', 'aalippazham'], flood: ['വെള്ളപ്പൊക്കം', 'വെള്ളം', 'vellappokam'], landslide: ['മണ്ണിടിച്ചിൽ', 'ഉരുൾപൊട്ടൽ', 'mannidichil'] },
+  damage: { hail: ['ആലിപ്പഴം', 'aalippazham'], flood: ['വെള്ളപ്പൊക്കം', 'വെള്ളം', 'vellappokam'], landslide: ['മണ്ണിടിച്ചിൽ', 'ഉരുൾപൊട്ടൽ', 'mannidichil'], other: ['മറ്റുള്ളവ', 'മറ്റ്'] },
   crops: { paddy: ['നെല്ല്', 'nellu'], cotton: ['പരുത്തി', 'parutti'], wheat: ['ഗോതമ്പ്', 'gothampu'], coconut: ['തെങ്ങ്', 'thengu'] },
 });
 
@@ -1433,7 +1434,7 @@ export const PUNJABI = makeFullLanguage({
   },
   when: { today: ['ਅੱਜ', 'ajj'], yesterday: ['ਕੱਲ੍ਹ', 'kal'], twoDaysAgo: ['ਦੋ ਦਿਨ ਪਹਿਲਾਂ', '2 ਦਿਨ ਪਹਿਲਾਂ', 'ਪਰਸੋਂ', 'parson'] },
   timeOfDay: { morning: ['ਸਵੇਰੇ', 'savere'], afternoon: ['ਦੁਪਹਿਰ', 'duphar'], evening: ['ਸ਼ਾਮ', 'shaam'], night: ['ਰਾਤ', 'raat'] },
-  damage: { hail: ['ਗੜੇਮਾਰੀ', 'ਗੜੇ', 'garemaari'], flood: ['ਹੜ੍ਹ', 'ਪਾਣੀ', 'harrh'], landslide: ['ਜ਼ਮੀਨ ਖਿਸਕਣਾ', 'ਢਿੱਗਾਂ ਡਿੱਗਣਾ', 'ਭੂ-ਖਿਸਕਣ', 'bhoochal'] },
+  damage: { hail: ['ਗੜੇਮਾਰੀ', 'ਗੜੇ', 'garemaari'], flood: ['ਹੜ੍ਹ', 'ਪਾਣੀ', 'harrh'], landslide: ['ਜ਼ਮੀਨ ਖਿਸਕਣਾ', 'ਢਿੱਗਾਂ ਡਿੱਗਣਾ', 'ਭੂ-ਖਿਸਕਣ', 'bhoochal'], other: ['ਹੋਰ', 'ਕੁਝ ਹੋਰ'] },
   crops: { paddy: ['ਝੋਨਾ', 'ਚੌਲ', 'jhona'], cotton: ['ਕਪਾਹ', 'ਨਰਮਾ', 'kapaah'], wheat: ['ਕਣਕ', 'kanak'], mustard: ['ਸਰ੍ਹੋਂ', 'sarho'], maize: ['ਮੱਕੀ'], sugarcane: ['ਗੰਨਾ'] },
 });
 

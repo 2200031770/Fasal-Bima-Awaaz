@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { QUESTION_ORDER, currentQuestionKey } from '../flow/flowReducer.js';
-import { parseYesNo } from '../lib/parse.js';
+import { parseYesNo, toDigits } from '../lib/parse.js';
 import { checkRelevance } from '../lib/relevance.js';
 import { eventTime } from '../lib/countdown.js';
 import {
@@ -12,9 +12,11 @@ import {
   stopListening,
   stopSpeaking,
 } from '../lib/speech.js';
+import { keepScreenAwake, releaseScreen } from '../lib/wakeLock.js';
 import MicButton from './MicButton.jsx';
 import TypedInput from './TypedInput.jsx';
 import CountdownCard from './CountdownCard.jsx';
+import DigitBoxes from './DigitBoxes.jsx';
 
 const DIGIT_READBACK_KEYS = new Set(['plot', 'policy', 'phone', 'bankLast4']);
 const IMPLICIT_CONFIRM_KEYS = new Set(['damageType', 'when', 'crop']);
@@ -68,8 +70,9 @@ export default function QuestionScreen({ state, lang, dispatch }) {
   const isNumeric = DIGIT_READBACK_KEYS.has(qKey);
   const forceTyped = !canUseMic || Boolean(state.typedMode[qKey]) || showTyped;
 
-  // Pause session automatically when page becomes hidden.
+  // Keep screen awake & pause session automatically when page becomes hidden.
   useEffect(() => {
+    keepScreenAwake();
     const onVisibility = () => {
       if (document.hidden) {
         stopListening();
@@ -82,6 +85,7 @@ export default function QuestionScreen({ state, lang, dispatch }) {
       document.removeEventListener('visibilitychange', onVisibility);
       stopListening();
       stopSpeaking();
+      releaseScreen();
     };
   }, [dispatch]);
 
@@ -369,6 +373,14 @@ export default function QuestionScreen({ state, lang, dispatch }) {
           <h2 className="text-3xl font-bold leading-snug text-[#17231C]">
             {lang.questions[qKey]}
           </h2>
+
+          {qKey === 'phone' || qKey === 'bankLast4' ? (
+            <DigitBoxes
+              count={qKey === 'phone' ? 10 : 4}
+              digits={toDigits(interimText, lang)}
+              active={orbState === 'listening'}
+            />
+          ) : null}
 
           {interimText ? (
             <p aria-live="polite" className="rounded-xl bg-[#F5B700]/20 px-4 py-3 text-xl italic text-[#17231C]">
