@@ -170,13 +170,14 @@ describe('parseYesNo', () => {
 });
 
 describe('parseDamage', () => {
-  it('maps hail, flood, landslide, other, and unmatched/empty to null', () => {
+  it('maps hail, flood, landslide, other, and empty', () => {
     expect(parseDamage('వడగళ్ళు పడి పంట పాడైంది', teFixture)).toBe('hail');
     expect(parseDamage('Vadagallu padi panta paadaipoyindi', teFixture)).toBe('hail');
     expect(parseDamage('बाढ़ से नुकसान', hiFixture)).toBe('flood');
     expect(parseDamage('landslide on my hill field', teFixture)).toBe('landslide');
+    expect(parseDamage('wild pigs ate crop', teFixture)).toBeNull(); // unrelated speech is rejected
     expect(parseDamage('something else', teFixture)).toBe('other');
-    expect(parseDamage('wild pigs ate crop', teFixture)).toBeNull();
+    expect(parseDamage('my cousin is coming for dinner tonight', teFixture)).toBeNull();
     expect(parseDamage('um uh', teFixture)).toBeNull();
   });
 });
@@ -196,6 +197,8 @@ describe('parseCrop', () => {
     expect(parseCrop('వరి పంట', teFixture)).toBe('Paddy');
     expect(parseCrop('धान', hiFixture)).toBe('Paddy');
     expect(parseCrop('um dragonfruit', teFixture)).toBe('dragonfruit');
+    expect(parseCrop('my cousin is coming for dinner tonight and then we go', teFixture)).toBeNull();
+    expect(parseCrop('crop 42', teFixture)).toBeNull();
     expect(parseCrop('', teFixture)).toBeNull();
   });
 });

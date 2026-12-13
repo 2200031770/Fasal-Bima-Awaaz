@@ -1,4 +1,5 @@
 import { normalize } from '../lib/parse.js';
+import { FLOW_STRINGS } from './flowStrings.js';
 
 /* ─────────────────────────────────────────────
    SHARED UI STRINGS  (English base)
@@ -17,21 +18,13 @@ const ENGLISH_UI = {
   submitTyped: '✓  Use this answer',
   quickPickHint: 'Or tap an option below:',
   heardPrefix: 'Heard:',
-  startButton: 'Start',
-  startHint: 'Hold the phone close and speak clearly.',
-  pauseLabel: 'Pause',
-  resumeLabel: 'Resume',
-  pausedNotice: 'Paused',
-  notAnAnswer: 'That does not sound like an answer.',
-  sayNoToChange: 'Say no to change.',
-  isCropConfirm: 'Is the crop {crop}?',
-  moreLabel: 'More',
   understoodLabel: 'I heard:',
   confirmYes: '✓  Yes, correct',
   confirmNo: '✗  No, say again',
   lowConfidenceNote: 'Hard to hear — please check or try again.',
   truncatedLast4Note: 'Using the last 4 digits. Please check.',
   invalidPhone: 'Need 10 digits starting with 6–9. Try again.',
+  partialHeard: 'I heard {digits}. Please say the remaining digits.',
   invalidLast4: 'Please give 4 digits. Try again.',
   emptyTyped: 'Please type or tap an option, or tap Skip.',
   questionProgress: 'Question {current} of {total}',
@@ -141,6 +134,10 @@ const ENGLISH_UI = {
     confidenceLabel: 'Confidence',
     digitsLabel: 'Digits',
     errorLabel: 'Error',
+    numberTest: '🔢  Number test (say 10 digits, pause is fine)',
+    micLog: 'Mic log (what the browser did)',
+    copyLog: 'Copy log',
+    copied: '✓ Copied',
   },
 };
 
@@ -174,7 +171,6 @@ export const ENGLISH = {
   englishName: 'English',
   speechCode: 'en-IN',
   status: 'full',
-  reviewStatus: 'draft',
   greeting: 'Hello. I will help you prepare your crop damage report.',
   questions: {
     damageType: 'What happened to your crop? Say: Hail, Flood, Landslide, or Other.',
@@ -220,7 +216,6 @@ export const ENGLISH = {
     hail: ['hail', 'hailstorm', 'hailstones', 'icy rain', 'ice stones'],
     flood: ['flood', 'flooding', 'floods', 'waterlogging', 'submerged', 'inundated', 'water'],
     landslide: ['landslide', 'landslip', 'mudslide', 'rockslide', 'soil erosion'],
-    other: ['other', 'something else'],
   },
   crops: {
     paddy: ['paddy', 'rice'],
@@ -255,7 +250,6 @@ export const TELUGU = {
   englishName: 'Telugu',
   speechCode: 'te-IN',
   status: 'full',
-  reviewStatus: 'draft',
   greeting: 'నమస్కారం. మీ పంట నష్టం రిపోర్ట్ సిద్ధం చేయడంలో నేను సహాయం చేస్తాను.',
   questions: {
     damageType: 'మీ పంటకు ఏమైంది? వడగళ్ల వాన, వరద, కొండచరియలు, లేదా వేరే ఏదైనా చెప్పండి.',
@@ -282,21 +276,13 @@ export const TELUGU = {
     submitTyped: '✓  ఈ సమాధానం వాడండి',
     quickPickHint: 'లేదా కింద ఉన్నది నొక్కండి:',
     heardPrefix: 'విన్నది:',
-    startButton: 'ప్రారంభించండి',
-    startHint: 'ఫోన్‌ను దగ్గరగా పట్టుకుని స్పష్టంగా మాట్లాడండి.',
-    pauseLabel: 'ఆపు',
-    resumeLabel: 'కొనసాగించు',
-    pausedNotice: 'ఆగింది',
-    notAnAnswer: 'అది సమాధానంలా వినిపించలేదు.',
-    sayNoToChange: 'మార్చాలంటే కాదు అని చెప్పండి.',
-    isCropConfirm: 'పంట {crop} నా?',
-    moreLabel: 'మరిన్ని',
     understoodLabel: 'నేను విన్నాను:',
     confirmYes: '✓  అవును, సరైనది',
     confirmNo: '✗  కాదు, మళ్ళీ చెప్పండి',
     lowConfidenceNote: 'సరిగా వినిపించలేదు — మళ్ళీ ప్రయత్నించండి.',
     truncatedLast4Note: 'చివరి 4 అంకెలు తీసుకున్నాము. తనిఖీ చేయండి.',
     invalidPhone: '6–9తో మొదలయ్యే 10 అంకెలు అవసరం.',
+    partialHeard: '{digits} వినిపించాయి. మిగిలిన అంకెలు చెప్పండి.',  // TODO: native speaker check
     invalidLast4: '4 అంకెలు మాత్రమే చెప్పండి.',
     emptyTyped: 'ఏదైనా టైప్ చేయండి, నొక్కండి లేదా దాటవేయండి.',
     questionProgress: 'ప్రశ్న {current} / {total}',
@@ -423,7 +409,6 @@ export const TELUGU = {
     hail: ['వడగళ్ళు', 'వడగళ్ల', 'వడగండ్ల', 'వడగళ్ళ వాన', 'vadagallu', 'hail', 'hailstorm', 'హెయిల్'],
     flood: ['వరద', 'వరదలు', 'నీరు', 'మునిగి', 'varada', 'flood', 'flooding', 'ఫ్లడ్'],
     landslide: ['కొండచరియలు', 'కొండ చరియలు', 'kondachariyalu', 'landslide'],
-    other: ['ఇతర', 'వేరే', 'ఇంకేమైనా', 'inkemaina', 'other'],
   },
   crops: {
     paddy: ['వరి', 'వరిపంట', 'వడ్లు', 'బియ్యం', 'vari', 'dhaan', 'rice', 'paddy'],
@@ -456,7 +441,6 @@ export const HINDI = {
   englishName: 'Hindi',
   speechCode: 'hi-IN',
   status: 'full',
-  reviewStatus: 'draft',
   greeting: 'नमस्कार। मैं आपकी फसल नुकसान की रिपोर्ट तैयार करने में मदद करूँगा।',
   questions: {
     damageType: 'आपकी फसल को क्या हुआ? बोलें: ओले, बाढ़, भूस्खलन, या कुछ और।',
@@ -483,21 +467,13 @@ export const HINDI = {
     submitTyped: '✓  यह उत्तर लें',
     quickPickHint: 'या नीचे से चुनें:',
     heardPrefix: 'सुना:',
-    startButton: 'शुरू करें',
-    startHint: 'फ़ोन को पास रखकर साफ़ बोलें।',
-    pauseLabel: 'रोकें',
-    resumeLabel: 'जारी रखें',
-    pausedNotice: 'रुका हुआ',
-    notAnAnswer: 'यह जवाब जैसा नहीं लगा।',
-    sayNoToChange: 'बदलने के लिए नहीं बोलें।',
-    isCropConfirm: 'क्या फसल {crop} है?',
-    moreLabel: 'अधिक',
     understoodLabel: 'मैंने सुना:',
     confirmYes: '✓  हाँ, सही है',
     confirmNo: '✗  नहीं, फिर कहें',
     lowConfidenceNote: 'ठीक से सुनाई नहीं दिया — फिर कोशिश करें।',
     truncatedLast4Note: 'आख़िरी 4 अंक लिए गए हैं। कृपया जाँच लें।',
     invalidPhone: '6–9 से शुरू होने वाले 10 अंक चाहिए।',
+    partialHeard: 'मैंने {digits} सुना। बाकी अंक बताइए।',  // TODO: native speaker check
     invalidLast4: 'सिर्फ़ 4 अंक बताइए।',
     emptyTyped: 'कुछ लिखें, चुनें या छोड़ें।',
     questionProgress: 'सवाल {current} / {total}',
@@ -624,7 +600,6 @@ export const HINDI = {
     hail: ['ओले', 'ओला', 'ओलावृष्टि', 'पत्थर', 'ole', 'ola', 'hail', 'hailstorm', 'हेल'],
     flood: ['बाढ़', 'बाढ', 'पानी', 'जलभराव', 'baadh', 'flood', 'flooding', 'paani', 'फ्लड'],
     landslide: ['भूस्खलन', 'पहाड़ टूटा', 'मिट्टी धंसी', 'bhuskhalan', 'landslide'],
-    other: ['कुछ और', 'और कुछ', 'अन्य', 'aur kuch', 'other'],
   },
   crops: {
     paddy: ['धान', 'चावल', 'dhaan', 'chawal', 'rice', 'paddy'],
@@ -653,8 +628,7 @@ export const HINDI = {
    HELPER: build a full non-English language cleanly
 ───────────────────────────────────────────── */
 function makeFullLanguage({
-  code, name, englishName, speechCode, speechCodeAlternatives,
-  reviewStatus = 'unreviewed',
+  code, name, englishName, speechCode,
   greeting, questions, confirm, retry,
   uiOverrides = {},
   yes, no, fillers, correctionMarkers,
@@ -662,9 +636,7 @@ function makeFullLanguage({
 }) {
   return {
     code, name, englishName, speechCode,
-    speechCodeAlternatives: speechCodeAlternatives || [speechCode],
     status: 'full',
-    reviewStatus,
     greeting,
     questions: { ...ENGLISH.questions, ...questions },
     confirm,
@@ -709,7 +681,6 @@ function mergeDamage(native) {
     hail: [...(native?.hail || []), ...ENGLISH.damage.hail],
     flood: [...(native?.flood || []), ...ENGLISH.damage.flood],
     landslide: [...(native?.landslide || []), ...ENGLISH.damage.landslide],
-    other: [...(native?.other || []), ...ENGLISH.damage.other],
   };
 }
 function mergeCrops(native) {
@@ -757,6 +728,7 @@ export const MARATHI = makeFullLanguage({
     confirmNo: '✗  नाही, पुन्हा सांगा',
     lowConfidenceNote: 'नीट ऐकू आले नाही — पुन्हा प्रयत्न करा.',
     invalidPhone: '6–9 ने सुरू होणारे 10 अंक द्या.',
+    partialHeard: 'मी {digits} ऐकले. उरलेले अंक सांगा.',  // TODO: native speaker check
     invalidLast4: 'फक्त शेवटचे 4 अंक सांगा.',
     emptyTyped: 'काहीतरी लिहा, निवडा किंवा वगळा.',
     questionProgress: 'प्रश्न {current} / {total}',
@@ -819,7 +791,7 @@ export const MARATHI = makeFullLanguage({
   },
   when: { today: ['आज', 'aaj'], yesterday: ['काल', 'kaal'], twoDaysAgo: ['परवा', 'परवा दिवशी', '2 दिवसांपूर्वी', '2 दिवस आधी', 'parva'] },
   timeOfDay: { morning: ['सकाळी', 'sakali'], afternoon: ['दुपारी', 'dupari'], evening: ['संध्याकाळी', 'sandhyakali'], night: ['रात्री', 'ratri'] },
-  damage: { hail: ['गारपीट', 'गारा', 'garpit'], flood: ['पूर', 'पाणी', 'pur'], landslide: ['भूस्खलन', 'दरड', 'bhuskhalan'], other: ['इतर', 'दुसरे'] },
+  damage: { hail: ['गारपीट', 'गारा', 'garpit'], flood: ['पूर', 'पाणी', 'pur'], landslide: ['भूस्खलन', 'दरड', 'bhuskhalan'] },
   crops: { paddy: ['धान', 'तांदूळ', 'भाताचे', 'dhaan'], cotton: ['कापूस', 'कापसाचे', 'kapus'], wheat: ['गहू', 'gahu'], onion: ['कांदा', 'kanda'], soybean: ['सोयाबीन', 'soyabean'], sugarcane: ['ऊस', 'oos'] },
 });
 
@@ -859,6 +831,7 @@ export const TAMIL = makeFullLanguage({
     confirmNo: '✗  இல்லை, மீண்டும் சொல்லுங்கள்',
     lowConfidenceNote: 'சரியாக கேட்கவில்லை — மீண்டும் முயற்சிக்கவும்.',
     invalidPhone: '6–9ல் தொடங்கும் 10 எண்களை கொடுக்கவும்.',
+    partialHeard: '{digits} கேட்டேன். மீதமுள்ள எண்களைச் சொல்லுங்கள்.',  // TODO: native speaker check
     invalidLast4: 'கடைசி 4 எண்களை மட்டும் சொல்லுங்கள்.',
     emptyTyped: 'ஏதேனும் எழுதவும், தேர்ந்தெடுக்கவும் அல்லது தவிர்க்கவும்.',
     questionProgress: 'கேள்வி {current} / {total}',
@@ -922,7 +895,7 @@ export const TAMIL = makeFullLanguage({
   },
   when: { today: ['இன்று', 'இன்னைக்கு', 'indru', 'innaiku'], yesterday: ['நேற்று', 'நேத்து', 'neetru', 'nethu'], twoDaysAgo: ['இரண்டு நாட்கள் முன்', '2 நாட்கள் முன்', '2 நாள் முன்னாடி', 'முந்தாநாள்', 'munnadi'] },
   timeOfDay: { morning: ['காலை', 'காலையில', 'kaalai'], afternoon: ['பிற்பகல்', 'மதியம்', 'pirpagal', 'madiyam'], evening: ['மாலை', 'சாயங்காலம்', 'maalai'], night: ['இரவு', 'ராத்திரி', 'iravu'] },
-  damage: { hail: ['கல் மழை', 'ஆலங்கட்டி', 'kal mazhai'], flood: ['வெள்ளம்', 'தண்ணீர்', 'vellam'], landslide: ['நிலச்சரிவு', 'மண்சரிவு', 'nilachariv'], other: ['மற்றவை', 'வேறு'] },
+  damage: { hail: ['கல் மழை', 'ஆலங்கட்டி', 'kal mazhai'], flood: ['வெள்ளம்', 'தண்ணீர்', 'vellam'], landslide: ['நிலச்சரிவு', 'மண்சரிவு', 'nilachariv'] },
   crops: { paddy: ['நெல்', 'அரிசி', 'nel', 'arisi'], cotton: ['பருத்தி', 'parutti'], wheat: ['கோதுமை', 'godhumai'], sugarcane: ['கரும்பு', 'karumbu'], groundnut: ['நிலக்கடலை', 'வேர்க்கடலை'], maize: ['மக்காச்சோளம்'] },
 });
 
@@ -962,6 +935,7 @@ export const KANNADA = makeFullLanguage({
     confirmNo: '✗  ಇಲ್ಲ, ಮತ್ತೆ ಹೇಳಿ',
     lowConfidenceNote: 'ಸರಿಯಾಗಿ ಕೇಳಿಸಲಿಲ್ಲ — ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
     invalidPhone: '6–9ರಿಂದ ಶುರುವಾಗುವ 10 ಅಂಕಿಗಳನ್ನು ಕೊಡಿ.',
+    partialHeard: '{digits} ಕೇಳಿಸಿತು. ಉಳಿದ ಅಂಕಿಗಳನ್ನು ಹೇಳಿ.',  // TODO: native speaker check
     invalidLast4: 'ಕೊನೆಯ 4 ಅಂಕಿಗಳನ್ನು ಮಾತ್ರ ಹೇಳಿ.',
     emptyTyped: 'ಏನಾದರೂ ಟೈಪ್ ಮಾಡಿ, ಆಯ್ಕೆಮಾಡಿ ಅಥವಾ ಬಿಟ್ಟುಬಿಡಿ.',
     questionProgress: 'ಪ್ರಶ್ನೆ {current} / {total}',
@@ -1024,7 +998,7 @@ export const KANNADA = makeFullLanguage({
   },
   when: { today: ['ಇಂದು', 'ಈಗ', 'indu'], yesterday: ['ನಿನ್ನೆ', 'ninne'], twoDaysAgo: ['ಎರಡು ದಿನ ಹಿಂದೆ', '2 ದಿನ ಹಿಂದೆ', '2 ದಿನದ ಹಿಂದೆ', 'ಮೊನ್ನೆ', 'monne'] },
   timeOfDay: { morning: ['ಬೆಳಿಗ್ಗೆ', 'ಬೆಳಗ್ಗೆ', 'beligge'], afternoon: ['ಮಧ್ಯಾಹ್ನ', 'madhyahna'], evening: ['ಸಂಜೆ', 'sanje'], night: ['ರಾತ್ರಿ', 'raatri'] },
-  damage: { hail: ['ಆಲಿಕಲ್ಲು', 'ಆಲಿಕಲ್ಲು ಮಳೆ', 'alikal'], flood: ['ಪ್ರವಾಹ', 'ನೆರೆ', 'ನೀರು', 'pravaha'], landslide: ['ಭೂಕುಸಿತ', 'ಗುಡ್ಡ ಕುಸಿತ', 'bhookusita'], other: ['ಇತರೆ', 'ಬೇರೆ'] },
+  damage: { hail: ['ಆಲಿಕಲ್ಲು', 'ಆಲಿಕಲ್ಲು ಮಳೆ', 'alikal'], flood: ['ಪ್ರವಾಹ', 'ನೆರೆ', 'ನೀರು', 'pravaha'], landslide: ['ಭೂಕುಸಿತ', 'ಗುಡ್ಡ ಕುಸಿತ', 'bhookusita'] },
   crops: { paddy: ['ಭತ್ತ', 'bhatta'], cotton: ['ಹತ್ತಿ', 'hatti'], wheat: ['ಗೋಧಿ', 'godhi'], sugarcane: ['ಕಬ್ಬು', 'kabbu'], maize: ['ಮೆಕ್ಕೆಜೋಳ'], groundnut: ['ಕಡಲೆಕಾಯಿ', 'ಶೇಂಗಾ'], jowar: ['ಜೋಳ'] },
 });
 
@@ -1064,6 +1038,7 @@ export const BENGALI = makeFullLanguage({
     confirmNo: '✗  না, আবার বলুন',
     lowConfidenceNote: 'ভালো শোনা যায়নি — আবার চেষ্টা করুন।',
     invalidPhone: '6–9 দিয়ে শুরু ১০ সংখ্যার নম্বর দিন।',
+    partialHeard: '{digits} শুনেছি। বাকি সংখ্যাগুলো বলুন।',  // TODO: native speaker check
     invalidLast4: 'শুধু শেষ ৪টি সংখ্যা বলুন।',
     emptyTyped: 'কিছু লিখুন, বেছে নিন বা বাদ দিন।',
     questionProgress: 'প্রশ্ন {current} / {total}',
@@ -1126,7 +1101,7 @@ export const BENGALI = makeFullLanguage({
   },
   when: { today: ['আজ', 'aaj'], yesterday: ['গতকাল', 'কাল', 'gotokal'], twoDaysAgo: ['দুইদিন আগে', '2 দিন আগে', '২ দিন আগে', 'পরশু', 'dui din age'] },
   timeOfDay: { morning: ['সকাল', 'sokal'], afternoon: ['দুপুর', 'dupur'], evening: ['বিকাল', 'সন্ধ্যা', 'bikaal'], night: ['রাত', 'রাত্রি', 'raat'] },
-  damage: { hail: ['শিলাবৃষ্টি', 'শিলা', 'shilabrishti'], flood: ['বন্যা', 'জল', 'পানি', 'banya'], landslide: ['ভূমিধস', 'পাহাড় ধস', 'bhumidhosh'], other: ['অন্যান্য', 'অন্য'] },
+  damage: { hail: ['শিলাবৃষ্টি', 'শিলা', 'shilabrishti'], flood: ['বন্যা', 'জল', 'পানি', 'banya'], landslide: ['ভূমিধস', 'পাহাড় ধস', 'bhumidhosh'] },
   crops: { paddy: ['ধান', 'dhaan'], cotton: ['তুলা', 'tula'], wheat: ['গম', 'gom'], jute: ['পাট', 'pat'], potato: ['আলু'], mustard: ['সরিষা'], maize: ['ভুট্টা'] },
 });
 
@@ -1166,6 +1141,7 @@ export const GUJARATI = makeFullLanguage({
     confirmNo: '✗  ના, ફરી બોલો',
     lowConfidenceNote: 'બરાબર સંભળાયું નહિ — ફરી પ્રયાસ કરો.',
     invalidPhone: '6–9 થી શરૂ થતા 10 આંકડા આપો.',
+    partialHeard: '{digits} સંભળાયું. બાકીના આંકડા બોલો.',  // TODO: native speaker check
     invalidLast4: 'ફક્ત છેલ્લા 4 આંકડા આપો.',
     emptyTyped: 'કંઈક લખો, પસંદ કરો અથવા છોડો.',
     questionProgress: 'પ્રશ્ન {current} / {total}',
@@ -1228,7 +1204,7 @@ export const GUJARATI = makeFullLanguage({
   },
   when: { today: ['આજ', 'આજે', 'aaj'], yesterday: ['ગઈ કાલ', 'ગઈકાલે', 'gaai kaal'], twoDaysAgo: ['બે દિવસ પહેલાં', '2 દિવસ પહેલાં', '2 દિવસ પહેલા', 'પરમ દિવસે', 'parsho'] },
   timeOfDay: { morning: ['સવારે', 'savare'], afternoon: ['બપોરે', 'bapore'], evening: ['સાંજે', 'saanje'], night: ['રાતે', 'રાત્રે', 'raate'] },
-  damage: { hail: ['કરા', 'કરા પડ્યા', 'kara'], flood: ['પૂર', 'પાણી', 'pur'], landslide: ['ભૂસ્ખલન', 'bhuskhalan'], other: ['અન્ય', 'બીજું'] },
+  damage: { hail: ['કરા', 'કરા પડ્યા', 'kara'], flood: ['પૂર', 'પાણી', 'pur'], landslide: ['ભૂસ્ખલન', 'bhuskhalan'] },
   crops: { paddy: ['ડાંગર', 'ચોખા', 'daangar'], cotton: ['કપાસ', 'kapas'], wheat: ['ઘઉં', 'ghau'], groundnut: ['મગફળી', 'magfali'], bajra: ['બાજરી'], onion: ['ડુંગળી'] },
 });
 
@@ -1268,6 +1244,7 @@ export const MALAYALAM = makeFullLanguage({
     confirmNo: '✗  ഇല്ല, വീണ്ടും പറയൂ',
     lowConfidenceNote: 'വ്യക്തമായി കേട്ടില്ല — വീണ്ടും ശ്രമിക്കൂ.',
     invalidPhone: '6–9ൽ തുടങ്ങുന്ന 10 അക്കങ്ങൾ നൽകൂ.',
+    partialHeard: '{digits} കേട്ടു. ബാക്കി അക്കങ്ങൾ പറയൂ.',  // TODO: native speaker check
     invalidLast4: 'അവസാന 4 അക്കങ്ങൾ മാത്രം പറയൂ.',
     emptyTyped: 'എന്തെങ്കിലും ടൈപ്പ് ചെയ്യൂ, തിരഞ്ഞെടുക്കൂ അല്ലെങ്കിൽ ഒഴിവാക്കൂ.',
     questionProgress: 'ചോദ്യം {current} / {total}',
@@ -1330,7 +1307,7 @@ export const MALAYALAM = makeFullLanguage({
   },
   when: { today: ['ഇന്ന്', 'innu'], yesterday: ['ഇന്നലെ', 'innale'], twoDaysAgo: ['രണ്ട് ദിവസം മുമ്പ്', '2 ദിവസം മുമ്പ്', '2 ദിവസം മുൻപ്', 'മിനിഞ്ഞാന്ന്', 'munnilathe'] },
   timeOfDay: { morning: ['രാവിലെ', 'ravile'], afternoon: ['ഉച്ചക്ക്', 'uchakku'], evening: ['വൈകിട്ട്', 'വൈകുന്നേരം', 'vaikittu'], night: ['രാത്രി', 'raathri'] },
-  damage: { hail: ['ആലിപ്പഴം', 'aalippazham'], flood: ['വെള്ളപ്പൊക്കം', 'വെള്ളം', 'vellappokam'], landslide: ['മണ്ണിടിച്ചിൽ', 'ഉരുൾപൊട്ടൽ', 'mannidichil'], other: ['മറ്റുള്ളവ', 'മറ്റ്'] },
+  damage: { hail: ['ആലിപ്പഴം', 'aalippazham'], flood: ['വെള്ളപ്പൊക്കം', 'വെള്ളം', 'vellappokam'], landslide: ['മണ്ണിടിച്ചിൽ', 'ഉരുൾപൊട്ടൽ', 'mannidichil'] },
   crops: { paddy: ['നെല്ല്', 'nellu'], cotton: ['പരുത്തി', 'parutti'], wheat: ['ഗോതമ്പ്', 'gothampu'], coconut: ['തെങ്ങ്', 'thengu'] },
 });
 
@@ -1339,9 +1316,7 @@ export const MALAYALAM = makeFullLanguage({
 ───────────────────────────────────────────── */
 // TODO: native speaker check
 export const PUNJABI = makeFullLanguage({
-  code: 'pa', name: 'ਪੰਜਾਬੀ', englishName: 'Punjabi',
-  speechCode: 'pa-Guru-IN',
-  speechCodeAlternatives: ['pa-Guru-IN', 'pa-IN'],
+  code: 'pa', name: 'ਪੰਜਾਬੀ', englishName: 'Punjabi', speechCode: 'pa-IN',
   greeting: 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ। ਮੈਂ ਤੁਹਾਡੀ ਫ਼ਸਲ ਦੇ ਨੁਕਸਾਨ ਦੀ ਰਿਪੋਰਟ ਤਿਆਰ ਕਰਨ ਵਿੱਚ ਮਦਦ ਕਰਾਂਗਾ।',
   questions: {
     damageType: 'ਤੁਹਾਡੀ ਫ਼ਸਲ ਨੂੰ ਕੀ ਹੋਇਆ? ਕਹੋ: ਗੜੇਮਾਰੀ, ਹੜ੍ਹ, ਜ਼ਮੀਨ ਖਿਸਕਣਾ, ਜਾਂ ਕੁਝ ਹੋਰ।',
@@ -1372,6 +1347,7 @@ export const PUNJABI = makeFullLanguage({
     confirmNo: '✗  ਨਹੀਂ, ਦੁਬਾਰਾ ਕਹੋ',
     lowConfidenceNote: 'ਸਾਫ਼ ਸੁਣਾਈ ਨਹੀਂ ਦਿੱਤਾ — ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।',
     invalidPhone: '6–9 ਤੋਂ ਸ਼ੁਰੂ ਹੋਣ ਵਾਲੇ 10 ਅੰਕ ਦੱਸੋ।',
+    partialHeard: '{digits} ਸੁਣਿਆ। ਬਾਕੀ ਅੰਕ ਦੱਸੋ।',  // TODO: native speaker check
     invalidLast4: 'ਸਿਰਫ਼ ਆਖ਼ਰੀ 4 ਅੰਕ ਦੱਸੋ।',
     emptyTyped: 'ਕੁਝ ਲਿਖੋ, ਚੁਣੋ ਜਾਂ ਛੱਡੋ।',
     questionProgress: 'ਸਵਾਲ {current} / {total}',
@@ -1434,42 +1410,82 @@ export const PUNJABI = makeFullLanguage({
   },
   when: { today: ['ਅੱਜ', 'ajj'], yesterday: ['ਕੱਲ੍ਹ', 'kal'], twoDaysAgo: ['ਦੋ ਦਿਨ ਪਹਿਲਾਂ', '2 ਦਿਨ ਪਹਿਲਾਂ', 'ਪਰਸੋਂ', 'parson'] },
   timeOfDay: { morning: ['ਸਵੇਰੇ', 'savere'], afternoon: ['ਦੁਪਹਿਰ', 'duphar'], evening: ['ਸ਼ਾਮ', 'shaam'], night: ['ਰਾਤ', 'raat'] },
-  damage: { hail: ['ਗੜੇਮਾਰੀ', 'ਗੜੇ', 'garemaari'], flood: ['ਹੜ੍ਹ', 'ਪਾਣੀ', 'harrh'], landslide: ['ਜ਼ਮੀਨ ਖਿਸਕਣਾ', 'ਢਿੱਗਾਂ ਡਿੱਗਣਾ', 'ਭੂ-ਖਿਸਕਣ', 'bhoochal'], other: ['ਹੋਰ', 'ਕੁਝ ਹੋਰ'] },
+  damage: { hail: ['ਗੜੇਮਾਰੀ', 'ਗੜੇ', 'garemaari'], flood: ['ਹੜ੍ਹ', 'ਪਾਣੀ', 'harrh'], landslide: ['ਜ਼ਮੀਨ ਖਿਸਕਣਾ', 'ਢਿੱਗਾਂ ਡਿੱਗਣਾ', 'ਭੂ-ਖਿਸਕਣ', 'bhoochal'] },
   crops: { paddy: ['ਝੋਨਾ', 'ਚੌਲ', 'jhona'], cotton: ['ਕਪਾਹ', 'ਨਰਮਾ', 'kapaah'], wheat: ['ਕਣਕ', 'kanak'], mustard: ['ਸਰ੍ਹੋਂ', 'sarho'], maize: ['ਮੱਕੀ'], sugarcane: ['ਗੰਨਾ'] },
-});
-
-export const URDU = makeFullLanguage({
-  code: 'ur', name: 'اردو', englishName: 'Urdu',
-  speechCode: 'ur-IN',
-  speechCodeAlternatives: ['ur-IN', 'ur-PK'],
-  reviewStatus: 'unverified',
-  greeting: ENGLISH.greeting, questions: ENGLISH.questions, confirm: ENGLISH.confirm, retry: ENGLISH.retry,
-});
-
-export const NEPALI = makeFullLanguage({
-  code: 'ne', name: 'नेपाली', englishName: 'Nepali',
-  speechCode: 'ne-NP',
-  reviewStatus: 'unverified',
-  greeting: ENGLISH.greeting, questions: ENGLISH.questions, confirm: ENGLISH.confirm, retry: ENGLISH.retry,
-});
-
-export const ODIA = makeFullLanguage({
-  code: 'or', name: 'ଓଡ଼ିଆ', englishName: 'Odia',
-  speechCode: 'or-IN',
-  reviewStatus: 'unverified',
-  greeting: ENGLISH.greeting, questions: ENGLISH.questions, confirm: ENGLISH.confirm, retry: ENGLISH.retry,
-});
-
-export const ASSAMESE = makeFullLanguage({
-  code: 'as', name: 'অসমীয়া', englishName: 'Assamese',
-  speechCode: 'as-IN',
-  reviewStatus: 'unverified',
-  greeting: ENGLISH.greeting, questions: ENGLISH.questions, confirm: ENGLISH.confirm, retry: ENGLISH.retry,
 });
 
 /* ─────────────────────────────────────────────
    LANGUAGE MAP
 ───────────────────────────────────────────── */
+
+// Native-script crop names. Sarvam writes what it hears in the farmer's own script (for example "मिरची"),
+// and these lists had only English words for most crops in 7 languages, so longer answers were not understood.
+const EXTRA_CROPS = {
+  mr: {
+    chilli: ['मिरची', 'मिर्ची', 'मिरचीचे', 'मिरचीची'], maize: ['मका', 'मक्याचे'],
+    groundnut: ['भुईमूग', 'भुईमुगाचे', 'शेंगदाणा'], turmeric: ['हळद', 'हळदीचे'],
+    redgram: ['तूर', 'तुरीचे'], blackgram: ['उडीद', 'उडदाचे'], greengram: ['मूग', 'मुगाचे'],
+    jowar: ['ज्वारी', 'ज्वारीचे'], chickpea: ['हरभरा', 'हरभऱ्याचे', 'हरबरा'],
+    mustard: ['मोहरी', 'मोहरीचे'], tomato: ['टोमॅटो', 'टोमॅटोचे', 'टमाटो'],
+  },
+  ta: {
+    chilli: ['மிளகாய்', 'மிளகாயின்'], turmeric: ['மஞ்சள்'], redgram: ['துவரை', 'துவரம்'],
+    blackgram: ['உளுந்து', 'உளுந்தின்'], greengram: ['பாசிப்பயறு', 'பச்சைப்பயறு', 'பாசிப்பருப்பு'],
+    jowar: ['சோளம்', 'சோளத்தின்'], chickpea: ['கொண்டைக்கடலை'], mustard: ['கடுகு'],
+    soybean: ['சோயா', 'சோயாபீன்ஸ்'], onion: ['வெங்காயம்', 'வெங்காயத்தின்'], tomato: ['தக்காளி', 'தக்காளியின்'],
+  },
+  kn: {
+    chilli: ['ಮೆಣಸಿನಕಾಯಿ', 'ಮೆಣಸು'], turmeric: ['ಅರಿಶಿನ', 'ಅರಸಿನ'], redgram: ['ತೊಗರಿ'],
+    blackgram: ['ಉದ್ದು'], greengram: ['ಹೆಸರು', 'ಹೆಸರುಕಾಳು'], chickpea: ['ಕಡಲೆ', 'ಕಡಲೆಕಾಳು'],
+    mustard: ['ಸಾಸಿವೆ'], soybean: ['ಸೋಯಾಬೀನ್', 'ಸೋಯಾ'], onion: ['ಈರುಳ್ಳಿ', 'ಈರುಳ್ಳಿಯ'],
+    tomato: ['ಟೊಮೆಟೊ', 'ಟೊಮ್ಯಾಟೊ', 'ಟೊಮೇಟೊ'],
+  },
+  bn: {
+    chilli: ['লঙ্কা', 'মরিচ', 'কাঁচালঙ্কা'], groundnut: ['চিনাবাদাম', 'বাদাম'], sugarcane: ['আখ'],
+    turmeric: ['হলুদ'], redgram: ['অড়হর', 'আরহর'], blackgram: ['কলাই', 'মাষকলাই'],
+    greengram: ['মুগ', 'মুগডাল'], jowar: ['জোয়ার'], chickpea: ['ছোলা'], soybean: ['সয়াবিন', 'সোয়াবিন'],
+    onion: ['পেঁয়াজ', 'পেয়াজ'], tomato: ['টমেটো'],
+  },
+  gu: {
+    chilli: ['મરચું', 'મરચાં', 'મરચા'], maize: ['મકાઈ'], sugarcane: ['શેરડી'], turmeric: ['હળદર'],
+    redgram: ['તુવેર'], blackgram: ['અડદ'], greengram: ['મગ'], jowar: ['જુવાર'], chickpea: ['ચણા'],
+    mustard: ['રાઈ', 'સરસવ'], soybean: ['સોયાબીન'], tomato: ['ટામેટા', 'ટમેટા', 'ટામેટાં'],
+  },
+  ml: {
+    chilli: ['മുളക്', 'മുളകിന്റെ'], maize: ['ചോളം'], groundnut: ['നിലക്കടല'], sugarcane: ['കരിമ്പ്'],
+    turmeric: ['മഞ്ഞൾ'], redgram: ['തുവര', 'തുവരപ്പരിപ്പ്'], blackgram: ['ഉഴുന്ന്'],
+    greengram: ['ചെറുപയർ'], jowar: ['ജോവർ'], chickpea: ['കടല', 'കൊണ്ടക്കടല'], mustard: ['കടുക്'],
+    soybean: ['സോയാബീൻ'], onion: ['ഉള്ളി', 'സവാള'], tomato: ['തക്കാളി'],
+  },
+  pa: {
+    chilli: ['ਮਿਰਚ', 'ਮਿਰਚਾਂ'], groundnut: ['ਮੂੰਗਫਲੀ'], turmeric: ['ਹਲਦੀ'], redgram: ['ਅਰਹਰ', 'ਤੂਰ'],
+    blackgram: ['ਮਾਂਹ', 'ਉੜਦ'], greengram: ['ਮੂੰਗੀ', 'ਮੂੰਗ'], jowar: ['ਜਵਾਰ'], chickpea: ['ਛੋਲੇ', 'ਚਨਾ'],
+    soybean: ['ਸੋਇਆਬੀਨ'], onion: ['ਪਿਆਜ਼', 'ਪਿਆਜ'], tomato: ['ਟਮਾਟਰ'],
+  },
+};
+const BY_CODE = { mr: MARATHI, ta: TAMIL, kn: KANNADA, bn: BENGALI, gu: GUJARATI, ml: MALAYALAM, pa: PUNJABI };
+for (const [code, map] of Object.entries(EXTRA_CROPS)) {
+  const lang = BY_CODE[code];
+  for (const [crop, words] of Object.entries(map)) {
+    lang.crops[crop] = [...new Set([...(lang.crops[crop] || []), ...words.map((w) => w.normalize('NFC'))])];
+  }
+}
+
+// New questions (area, village) and their labels come from flowStrings.js so the large language
+// objects above stay untouched. Languages are mutated once here, at load time.
+for (const lang of [ENGLISH, TELUGU, HINDI, MARATHI, TAMIL, KANNADA, BENGALI, GUJARATI, MALAYALAM, PUNJABI]) {
+  const f = FLOW_STRINGS[lang.code] || {};
+  const en = FLOW_STRINGS.en;
+  lang.questions = { ...lang.questions, area: f.q_area || en.q_area, village: f.q_village || en.q_village };
+  lang.ui = {
+    ...lang.ui,
+    summary: {
+      ...lang.ui.summary,
+      fieldLabels: { ...lang.ui.summary.fieldLabels, area: f.l_area || en.l_area, village: f.l_village || en.l_village, name: f.l_name || en.l_name },
+    },
+  };
+}
+
 export const LANGUAGES = {
   te: TELUGU,
   hi: HINDI,
@@ -1481,10 +1497,6 @@ export const LANGUAGES = {
   gu: GUJARATI,
   ml: MALAYALAM,
   pa: PUNJABI,
-  ur: URDU,
-  ne: NEPALI,
-  or: ODIA,
-  as: ASSAMESE,
 };
 
 export const ALL_LANGUAGES = Object.values(LANGUAGES);

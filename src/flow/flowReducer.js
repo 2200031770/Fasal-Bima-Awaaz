@@ -1,6 +1,12 @@
 /**
- * Pure state machine for the 8-question PMFBY preparation flow.
+ * Pure state machine for the PMFBY preparation flow.
+ *
+ * Steps:  language -> mode -> story -> understood -> question -> field -> summary     (story way)
+ *         language -> mode -> question -> field -> summary                           (step by step way)
+ * Older saved reports and the old 8-question order still load: QUESTION_ORDER is unchanged, and
+ * a state with no `queue` behaves exactly as before.
  */
+import { missingFields } from '../lib/extract.js';
 
 export const QUESTION_ORDER = [
   'damageType',
@@ -13,12 +19,25 @@ export const QUESTION_ORDER = [
   'bankLast4',
 ];
 
+/** Questions asked in "step by step" mode. Bank questions are no longer asked (see config/rules.js). */
+export const GUIDED_QUEUE = ['damageType', 'when', 'crop', 'area', 'plot', 'village', 'policy', 'phone'];
+
 export function createInitialState(initialLanguage = 'en') {
   return {
     step: 'language',
     languageCode: initialLanguage,
     questionIndex: 0,
+    queue: null, // keys to ask, in order. null = the old fixed 8 questions
+    mode: null, // 'story' | 'guided'
+    afterQuestions: 'summary', // where to go when the queue is done ('field' in the new journey)
+    story: { segments: [], transcript: '', edited: false },
+    heard: {}, // key -> { displayValue, evidence, status: 'heard' | 'confirmed' }  (story mode only)
+    skipped: [],
+    insured: null, // true | false | null (unknown)
+    field: { location: null, photos: [], atField: null },
     answers: {
+      area: null,
+      village: null,
       damageType: null,
       when: null,
       eventTime: null,
@@ -32,29 +51,45 @@ export function createInitialState(initialLanguage = 'en') {
     missing: [],
     pending: null,
     failures: {},
-    rejects: {},
     typedMode: {},
-    paused: false,
     farmerName: '',
     stateName: '',
     isDemo: false,
   };
 }
 
-export function currentQuestionKey(state) {
-  return QUESTION_ORDER[state.questionIndex] || null;
+export function questionList(state) {
+  return state.queue || QUESTION_ORDER;
 }
 
-function advanceState(state, nextAnswers, nextMissing) {
+export function currentQuestionKey(state) {
+  return questionList(state)[state.questionIndex] || null;
+}
+
+function advanceState(state, nextAnswers, nextMissing, extra = {}) {
+  const list = questionList(state);
   const nextIndex = state.questionIndex + 1;
-  const done = nextIndex >= QUESTION_ORDER.length;
+  const done = nextIndex >= list.length;
   return {
     ...state,
-    step: done ? 'summary' : 'question',
-    questionIndex: done ? QUESTION_ORDER.length - 1 : nextIndex,
+    ...extra,
+    step: done ? state.afterQuestions || 'summary' : 'question',
+    questionIndex: done ? Math.max(0, list.length - 1) : nextIndex,
     answers: nextAnswers,
     missing: nextMissing,
     pending: null,
+  };
+}
+
+function continueAfterStory(state) {
+  // Ask ONLY what is still missing. Nothing already given or confirmed is asked again.
+  const queue = missingFields(state.answers, { skipped: state.skipped, insured: state.insured });
+  return {
+    ...state,
+    queue,
+    questionIndex: 0,
+    pending: null,
+    step: queue.length ? 'question' : state.afterQuestions || 'summary',
   };
 }
 
@@ -64,46 +99,108 @@ export function flowReducer(state, action) {
       return {
         ...state,
         languageCode: action.languageCode,
-        step: action.keepStep ? state.step : 'start',
+        step: action.keepStep ? state.step : action.nextStep || 'question',
         questionIndex: action.keepStep ? state.questionIndex : 0,
         pending: null,
-        paused: false,
       };
     }
 
-    case 'START_SESSION': {
-      return {
-        ...state,
-        step: 'question',
-        questionIndex: 0,
-        pending: null,
-        paused: false,
-      };
+    case 'SELECT_MODE': {
+      if (action.mode === 'story') {
+        return { ...state, mode: 'story', step: 'story', queue: null, afterQuestions: 'field', questionIndex: 0, pending: null };
+      }
+      return { ...state, mode: 'guided', step: 'question', queue: GUIDED_QUEUE, afterQuestions: 'field', questionIndex: 0, pending: null };
     }
 
-    case 'SET_PAUSED': {
-      return {
-        ...state,
-        paused: Boolean(action.paused),
-      };
+    case 'STORY_SEGMENTS': {
+      // The farmer's narration so far (every segment, in order). Editing the text marks it edited.
+      return { ...state, story: { segments: action.segments, transcript: action.transcript, edited: Boolean(action.edited) } };
     }
 
-    case 'REJECT_ANSWER': {
-      const key = action.key || currentQuestionKey(state);
-      if (!key) return state;
-      const count = (state.rejects[key] || 0) + 1;
-      return {
+    case 'STORY_EXTRACTED': {
+      // Merge what the story contained. Never overwrite something the farmer already confirmed.
+      const answers = { ...state.answers };
+      const heard = { ...state.heard };
+      let { farmerName, insured } = state;
+      let eventTime = answers.eventTime;
+      for (const [key, f] of Object.entries(action.fields || {})) {
+        if (key === 'name') {
+          if (!farmerName) farmerName = f.value;
+          continue;
+        }
+        if (key === 'insured') {
+          insured = f.value;
+          continue;
+        }
+        if (answers[key] !== null && answers[key] !== undefined && heard[key]?.status === 'confirmed') continue;
+        answers[key] = f.value;
+        heard[key] = { displayValue: f.displayValue, evidence: f.evidence, status: 'heard' };
+        if (key === 'when' && action.eventTime) eventTime = action.eventTime;
+      }
+      answers.eventTime = eventTime;
+      const next = {
         ...state,
-        pending: null,
-        rejects: {
-          ...state.rejects,
-          [key]: count,
-        },
-        typedMode: {
-          ...state.typedMode,
-          [key]: count >= 2 ? true : Boolean(state.typedMode[key]),
-        },
+        answers,
+        heard,
+        farmerName,
+        insured,
+        story: { ...state.story, transcript: action.transcript ?? state.story.transcript },
       };
+      // Something was heard: show it for confirmation first. Nothing heard: go straight to asking.
+      return Object.keys(heard).length ? { ...next, step: 'understood' } : continueAfterStory(next);
+    }
+
+    case 'HEARD_CONFIRM': {
+      const h = state.heard[action.key];
+      if (!h) return state;
+      return { ...state, heard: { ...state.heard, [action.key]: { ...h, status: 'confirmed' } } };
+    }
+
+    case 'HEARD_CHANGE': {
+      // The farmer says this was understood wrongly: forget it, so it is asked again.
+      const heard = { ...state.heard };
+      delete heard[action.key];
+      const answers = { ...state.answers, [action.key]: null };
+      if (action.key === 'when') answers.eventTime = null;
+      return { ...state, heard, answers };
+    }
+
+    case 'STORY_CONTINUE': {
+      return continueAfterStory(state);
+    }
+
+    case 'EDIT_ALL': {
+      // "No, I want to change something": ask everything again, with the current values still stored, then return to the summary.
+      return { ...state, queue: GUIDED_QUEUE, afterQuestions: 'summary', step: 'question', questionIndex: 0, pending: null };
+    }
+
+    case 'CLIP_TRANSCRIBED': {
+      // A recording saved while offline now has a real transcript. Add it to the story and let the farmer review it.
+      const segments = (state.story.segments || []).map((g) => (g.clipId === action.clipId ? { ...g, status: 'done', text: action.text, engine: action.engine, model: action.model } : g));
+      const matched = segments.some((g) => g.clipId === action.clipId);
+      if (!matched || !action.text) return state;
+      const transcript = [state.story.transcript, action.text].filter(Boolean).join(' ');
+      return { ...state, story: { ...state.story, segments, transcript, reviewReady: true } };
+    }
+
+    case 'REVIEW_STORY': {
+      return { ...state, step: 'story', story: { ...state.story, reviewReady: false } };
+    }
+
+    case 'BACK_TO_MODE': {
+      return { ...state, step: 'mode' };
+    }
+
+    case 'SET_INSURED': {
+      return { ...state, insured: action.value };
+    }
+
+    case 'SET_FIELD': {
+      return { ...state, field: { ...state.field, ...action.patch } };
+    }
+
+    case 'FIELD_DONE': {
+      return { ...state, step: 'summary' };
     }
 
     case 'ANSWER': {
@@ -133,7 +230,8 @@ export function flowReducer(state, action) {
       }
 
       const nextMissing = state.missing.filter((m) => m !== key);
-      return advanceState(state, nextAnswers, nextMissing);
+      const heard = state.heard && state.heard[key] ? { ...state.heard, [key]: { ...state.heard[key], status: 'confirmed' } } : state.heard;
+      return advanceState(state, nextAnswers, nextMissing, { heard });
     }
 
     case 'REJECT': {
@@ -158,15 +256,15 @@ export function flowReducer(state, action) {
         ? state.missing
         : [...state.missing, key];
 
-      return advanceState(state, nextAnswers, nextMissing);
+      return advanceState(state, nextAnswers, nextMissing, { skipped: state.skipped.includes(key) ? state.skipped : [...state.skipped, key] });
     }
 
     case 'BACK': {
-      if (state.step === 'summary') {
+      if (state.step === 'summary' || state.step === 'field') {
         return {
           ...state,
-          step: 'question',
-          questionIndex: QUESTION_ORDER.length - 1,
+          step: state.step === 'summary' && state.afterQuestions === 'field' ? 'field' : 'question',
+          questionIndex: Math.max(0, questionList(state).length - 1),
           pending: null,
         };
       }
@@ -174,7 +272,7 @@ export function flowReducer(state, action) {
         if (state.questionIndex === 0) {
           return {
             ...state,
-            step: 'language',
+            step: state.mode === 'story' ? 'understood' : state.mode ? 'mode' : 'language',
             pending: null,
           };
         }
@@ -273,6 +371,8 @@ export function flowReducer(state, action) {
           when: rep.when ?? null,
           eventTime: rep.eventTime ?? null,
           crop: rep.crop ?? null,
+          area: rep.area ?? null,
+          village: rep.village ?? null,
           plot: rep.plot ?? null,
           policy: rep.policy ?? null,
           phone: rep.phone ?? null,

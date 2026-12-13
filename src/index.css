@@ -1,32 +1,80 @@
 @import "tailwindcss";
 
-:root {
-  --bg-chalk: #fafaf7;
-  --text-ink: #17231c;
-  --accent-field: #1f7a4d;
-  --accent-sun: #f5b700;
-  --accent-clay: #b93a26;
-}
-
 @layer base {
   html {
     font-size: 16px;
-    font-family: system-ui, "Noto Sans", sans-serif;
   }
 
   body {
     font-size: 20px;
     line-height: 1.5;
-    background-color: var(--bg-chalk);
-    color: var(--text-ink);
+    background-color: #fafaf9;
+    color: #0c0a09;
     overflow-x: hidden;
   }
 }
 
+/* =========================================================
+   Green Harvest motion layer. Additive: no logic depends on it.
+   Every animation is tied to a real UI state or a mount, none is faked.
+   ========================================================= */
+:root {
+  --harvest-primary: #176b45;
+  --harvest-dark: #123d2c;
+  --harvest-bg: #f4f6ef;
+  --harvest-accent: #e99a35;
+  --ease: cubic-bezier(.2, .75, .25, 1);
+}
+.harvest-bg { background-color: var(--harvest-bg); }
+
+.app-screen { animation: screen-in 360ms var(--ease) both; }
+@keyframes screen-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+.step-card { animation: step-in 300ms var(--ease) both; }
+@keyframes step-in { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+
+.motion-card { animation: card-in 420ms var(--ease) both; }
+@keyframes card-in { from { opacity: 0; transform: translateY(14px) scale(.99); } to { opacity: 1; transform: none; } }
+
+.stagger-in { animation: card-in 420ms var(--ease) both; }
+
+.crop-art .crop-sway { animation: crop-sway 4.5s ease-in-out infinite alternate; }
+@keyframes crop-sway { from { transform: rotate(-2.5deg); } to { transform: rotate(2.5deg); } }
+
+button, a { transition: transform 140ms var(--ease), box-shadow 220ms ease, background-color 220ms ease; }
+button:active:not(:disabled), a:active { transform: scale(.985); }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--harvest-accent); outline-offset: 3px; }
+
+/* Microphone: idle breathes, listening ripples, speaking pulses. State comes from MicButton. */
+.mic-button--idle:not(:disabled) { animation: mic-idle 3s ease-in-out infinite; }
+@keyframes mic-idle { 0%,100% { box-shadow: 0 5px 16px rgba(23,107,69,.12); } 50% { box-shadow: 0 7px 22px rgba(23,107,69,.26); } }
+.mic-button--listening { animation: mic-listen 1.15s ease-in-out infinite; }
+@keyframes mic-listen { 0%,100% { box-shadow: 0 0 0 0 rgba(220,38,38,.3); } 50% { box-shadow: 0 0 0 12px rgba(220,38,38,0); } }
+.mic-button--speaking { animation: mic-speak 650ms ease-in-out infinite alternate; }
+@keyframes mic-speak { from { transform: scale(1); } to { transform: scale(1.02); } }
+
+.voice-wave { display: inline-flex; align-items: center; gap: 4px; height: 36px; }
+.voice-wave span { width: 5px; height: 12px; border-radius: 99px; background: currentColor; animation: wave 700ms ease-in-out infinite alternate; }
+.voice-wave span:nth-child(2) { animation-delay: 100ms; }
+.voice-wave span:nth-child(3) { animation-delay: 200ms; }
+.voice-wave span:nth-child(4) { animation-delay: 300ms; }
+.voice-wave span:nth-child(5) { animation-delay: 400ms; }
+.voice-wave--speaking span { animation-duration: 1100ms; }
+@keyframes wave { from { transform: scaleY(.5); opacity: .7; } to { transform: scaleY(2); opacity: 1; } }
+
+/* Countdown: gentle glow only when the real status is urgent. */
+.countdown-card { animation: card-in 480ms var(--ease) both; }
+.countdown-card[data-status="urgent"] { animation: card-in 480ms var(--ease) both, urgent-glow 2.2s ease-in-out 480ms infinite; }
+@keyframes urgent-glow { 0%,100% { box-shadow: 0 0 0 rgba(233,154,53,0); } 50% { box-shadow: 0 0 18px rgba(233,154,53,.35); } }
+
+/* Evidence photos. */
+[data-testid="proof-pack"] img { animation: photo-in 300ms var(--ease) both; }
+@keyframes photo-in { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
-    animation-duration: 0.01ms !important;
+    animation-duration: .01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: .01ms !important;
   }
 }

@@ -4,7 +4,10 @@ import { INDIAN_STATES, PMFBY_RULES } from '../config/rules.js';
 import { getCountdown } from '../lib/countdown.js';
 import { speak, spokenDigits } from '../lib/speech.js';
 import { saveReport } from '../lib/storage.js';
+import { flowStrings } from '../config/flowStrings.js';
+import { fieldText } from '../lib/display.js';
 import CountdownCard from './CountdownCard.jsx';
+import ProofPack from './ProofPack.jsx';
 
 function formatWhen(whenVal, eventTimeIso, langObj) {
   const labels = langObj.ui.summary.whenLabels;
@@ -42,11 +45,14 @@ function buildReportSummaryData(answers, farmerName, langObj) {
     { key: 'damageType', label: labels.damageType, value: damageText },
     { key: 'when', label: labels.when, value: whenText },
     { key: 'crop', label: labels.crop, value: answers.crop || '' },
+    { key: 'area', label: labels.area || 'Area', value: fieldText('area', answers, langObj) },
     { key: 'plot', label: labels.plot, value: answers.plot || '', digits: true },
+    { key: 'village', label: labels.village || 'Village', value: answers.village || '' },
     { key: 'policy', label: labels.policy, value: answers.policy || '', digits: true },
     { key: 'phone', label: labels.phone, value: answers.phone || '', digits: true },
-    { key: 'bankName', label: labels.bankName, value: answers.bankName || '' },
-    { key: 'bankLast4', label: labels.bankLast4, value: answers.bankLast4 || '', digits: true },
+    // Bank details are no longer asked. Older saved reports that have them still show them.
+    ...(answers.bankName ? [{ key: 'bankName', label: labels.bankName, value: answers.bankName }] : []),
+    ...(answers.bankLast4 ? [{ key: 'bankLast4', label: labels.bankLast4, value: answers.bankLast4, digits: true }] : []),
   ];
   const missingSet = new Set(rows.filter((r) => !r.value).map((r) => r.key));
   return { rows, missingSet, farmerName: (farmerName || '').trim() };
@@ -68,7 +74,8 @@ function buildEnglishCallScript(answers, farmerName) {
     `${ENGLISH.ui.summary.callScriptPrefix}${namePart} ` +
     `Damage: ${damage}. Date: ${dateStr}. Crop: ${crop}. ` +
     `Survey number: ${plot}. Policy number: ${policy}. ` +
-    `Mobile: ${phone}. Bank: ${bankName}, last four digits: ${bankLast4}.`
+    `Village: ${answers.village || 'not provided'}. Area damaged: ${fieldText('area', answers, ENGLISH) || 'not provided'}. ` +
+    `Mobile: ${phone}.`
   );
 }
 
@@ -86,12 +93,18 @@ export default function SummaryScreen({ state, lang, dispatch, onStartNew, onOpe
   const [voiceNotice, setVoiceNotice] = useState('');
   const [areaWide, setAreaWide] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const t = flowStrings(lang.code);
 
   const { answers, farmerName, stateName, missing } = state;
   const summaryData = buildReportSummaryData(answers, farmerName, lang);
   const countdown = answers.eventTime ? getCountdown(answers.eventTime, new Date()) : null;
   const showWindowOrAreaNote = areaWide || (countdown && countdown.status === 'expired');
 
+  const englishRows = buildReportSummaryData(answers, farmerName, ENGLISH).rows.map((r) => ({
+    label: r.label,
+    value: r.value,
+  }));
   const englishScript = buildEnglishCallScript(answers, farmerName);
   const localizedScript = buildLocalizedCallScript(answers, farmerName, lang);
 
@@ -124,13 +137,58 @@ export default function SummaryScreen({ state, lang, dispatch, onStartNew, onOpe
       phone: answers.phone,
       bankName: answers.bankName,
       bankLast4: answers.bankLast4,
+      area: answers.area,
+      village: answers.village,
       missing: computedMissing,
+      schemaVersion: 2,
+      interactionMode: state.mode || 'guided',
+      // The story text is kept; audio is not saved in the report. Every value below was said or typed by the farmer.
+      story: state.story?.transcript ? { transcript: state.story.transcript, edited: state.story.edited, segments: (state.story.segments || []).map(({ id, status, engine, model, fallbackUsed }) => ({ id, status, engine, model, fallbackUsed })) } : null,
+      location: state.field?.location || null,
+      photos: (state.field?.photos || []).map(({ id, takenAt, gps, quality, status, farmerConfirmedCrop, visualRelevance }) => ({ id, takenAt, gps, quality, status, farmerConfirmedCrop, visualRelevance })),
+      confirmation: { confirmedByFarmer: confirmed, at: confirmed ? new Date().toISOString() : null },
+      submissionStatus: 'not-submitted', // never "submitted": this app does not file anything
     });
     if (saved) setSavedNotice(true);
+    return saved;
+  };
+
+  const readAll = async () => {
+    await handleReadSummary();
+    await speak(t.allCorrectQ, lang.speechCode);
+  };
+  const confirmCorrect = () => {
+    setConfirmed(true);
+    handleSave();
   };
 
   return (
     <div className="flex flex-col gap-5">
+      {/* 0. Read-back and explicit confirmation */}
+      <section className="flex flex-col gap-3 rounded-2xl border-2 border-stone-300 bg-white p-5 shadow-sm" data-testid="readback">
+        <h2 className="text-2xl font-extrabold text-stone-950">{t.allCorrectQ}</h2>
+        <dl className="divide-y divide-stone-200">
+          {summaryData.rows.map((r) => (
+            <div key={r.key} className="flex items-baseline justify-between gap-3 py-2">
+              <dt className="text-xl text-stone-700">{r.label}</dt>
+              <dd className="break-words text-right text-xl font-bold text-stone-950">{r.value ? (r.digits ? spokenDigits(r.value).replace(/, /g, ' ') : r.value) : <span className="text-amber-900">{t.st_missing}</span>}</dd>
+            </div>
+          ))}
+        </dl>
+        <button type="button" onClick={readAll} className="min-h-[56px] w-full rounded-xl border-2 border-emerald-800 bg-white px-4 py-3 text-xl font-bold text-emerald-950">{lang.ui.summary.readToMe}</button>
+        {!confirmed ? (
+          <div className="grid grid-cols-1 gap-3">
+            <button type="button" onClick={confirmCorrect} className="min-h-[64px] rounded-2xl border-2 border-emerald-950 bg-emerald-800 px-4 text-xl font-bold text-white">{t.allCorrectYes}</button>
+            <button type="button" onClick={() => dispatch({ type: 'EDIT_ALL' })} className="min-h-[64px] rounded-2xl border-2 border-red-900 bg-white px-4 text-xl font-bold text-red-950">{t.allCorrectNo}</button>
+          </div>
+        ) : (
+          <div role="status" className="rounded-xl border-2 border-emerald-800 bg-emerald-50 p-4">
+            <p className="text-xl font-bold text-emerald-950">✓ {t.savedPhone}</p>
+            <p className="text-xl font-semibold text-amber-950">{t.notFiled}</p>
+          </div>
+        )}
+      </section>
+
       {/* 1. Countdown */}
       {answers.eventTime ? (
         <CountdownCard
@@ -212,6 +270,17 @@ export default function SummaryScreen({ state, lang, dispatch, onStartNew, onOpe
           {lang.ui.summary.readToMe}
         </button>
       </section>
+
+      {/* 2b. Proof pack: photos, location and a time-stamped message to send */}
+      <ProofPack
+        lang={lang}
+        englishRows={englishRows}
+        farmerName={farmerName}
+        stateName={stateName}
+        eventTime={answers.eventTime}
+        initialLocation={state.field?.location || null}
+        initialPhotos={state.field?.photos || []}
+      />
 
       {/* 3. Report details (collapsible preview) */}
       <section className="flex flex-col gap-3 rounded-2xl border-2 border-stone-300 bg-white p-5 shadow-sm">

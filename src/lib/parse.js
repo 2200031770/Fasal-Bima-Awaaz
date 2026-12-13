@@ -22,7 +22,7 @@ const ENGLISH_DIGIT_WORDS = {
   9: ['nine'],
 };
 
-const DOUBLE_WORDS = new Set([
+export const DOUBLE_WORDS = new Set([
   'double',
   'डबल',
   'డబుల్',
@@ -34,7 +34,7 @@ const DOUBLE_WORDS = new Set([
   'ഡബിൾ',
   'ਡਬਲ',
 ]);
-const TRIPLE_WORDS = new Set([
+export const TRIPLE_WORDS = new Set([
   'triple',
   'ट्रिपल',
   'ట్రిపుల్',
@@ -46,7 +46,7 @@ const TRIPLE_WORDS = new Set([
   'ട്രിപ്പിൾ',
   'ਟ੍ਰਿਪਲ',
 ]);
-const SLASH_WORDS = new Set([
+export const SLASH_WORDS = new Set([
   'slash',
   'by',
   'over',
@@ -152,7 +152,7 @@ const NATIVE_DIGIT_RANGES = [
   [0x0d66, 0x0d6f], // Malayalam
 ];
 
-function convertNativeNumerals(str) {
+export function convertNativeNumerals(str) {
   let out = '';
   for (const ch of str) {
     const code = ch.codePointAt(0);
@@ -400,6 +400,8 @@ function cleanInput(text, lang) {
   return applySelfCorrection(noFillers, lang);
 }
 
+const ENGLISH_OTHER_DAMAGE = ['other', 'others', 'other damage', 'something else', 'anything else', 'different'];
+
 export function parseDamage(text, lang) {
   const cleaned = cleanInput(text, lang);
   if (!cleaned) return null;
@@ -411,17 +413,15 @@ export function parseDamage(text, lang) {
       return type;
     }
   }
-
-  const otherCandidates = [
-    'other',
-    'something else',
-    'other damage',
+  // Relevance gate: unrelated speech (background talk) must NOT become an answer.
+  // "other" is accepted only when the farmer clearly says it.
+  const otherLabel = lang?.ui?.summary?.damageLabels?.other;
+  const otherWords = [
+    ...ENGLISH_OTHER_DAMAGE,
     ...((lang?.damage && lang.damage.other) || []),
-    ...(lang?.otherWords || []),
+    ...(otherLabel ? [otherLabel] : []),
   ];
-  if (matchWordList(tokens, otherCandidates, true)) {
-    return 'other';
-  }
+  if (matchWordList(tokens, otherWords)) return 'other';
   return null;
 }
 
@@ -470,7 +470,10 @@ export function parseCrop(text, lang) {
     }
   }
 
-  return cleaned;
+  // Unknown crop names are accepted only when they look like a crop name (short, no digits),
+  // so a long sentence of background talk is not taken as the crop.
+  if (tokens.length <= 3 && !/\d/.test(cleaned)) return cleaned;
+  return null;
 }
 
 export function parsePhone(text, lang) {

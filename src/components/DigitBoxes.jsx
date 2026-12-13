@@ -26,9 +26,9 @@ export default function DigitBoxes({ count, digits, active }) {
                 key={index}
                 className={`flex h-14 w-8 items-center justify-center rounded-lg border-2 text-3xl font-extrabold ${
                   filled
-                    ? 'border-[#1F7A4D] bg-[#1F7A4D]/10 text-[#17231C]'
+                    ? 'border-emerald-800 bg-emerald-50 text-emerald-950'
                     : isNext
-                    ? 'animate-pulse border-[#F5B700] bg-[#F5B700]/15'
+                    ? 'animate-pulse border-red-600 bg-red-50'
                     : 'border-stone-300 bg-white'
                 }`}
               >

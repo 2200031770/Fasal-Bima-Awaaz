@@ -91,3 +91,24 @@ export const INDIAN_STATES = [
   'Lakshadweep',
   'Puducherry',
 ];
+
+/**
+ * Which details this app collects, in the order they are asked. Edit this list, not the code.
+ *   required       needed for the configured workflow (a farmer may still skip; skipped = "missing" in the summary)
+ *   when           'insured' = only asked if the farmer is insured (no policy number for an uninsured crop)
+ *   privacy        'normal' | 'identifier' (shown digit by digit and read back) | 'sensitive' (not collected by default)
+ * Bank name / account digits are deliberately NOT collected: the official channels do not need them
+ * from this app, and storing them on a phone is a risk with no benefit. Older saved reports keep theirs.
+ */
+export const RULES = {
+  reportFields: [
+    { key: 'damageType', required: true, privacy: 'normal' },
+    { key: 'when', required: true, privacy: 'normal' },
+    { key: 'crop', required: true, privacy: 'normal' },
+    { key: 'area', required: false, privacy: 'normal' },
+    { key: 'plot', required: true, privacy: 'identifier' },
+    { key: 'village', required: true, privacy: 'normal' },
+    { key: 'policy', required: false, privacy: 'identifier', when: 'insured' },
+    { key: 'phone', required: true, privacy: 'identifier' },
+  ],
+};

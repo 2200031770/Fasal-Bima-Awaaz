@@ -2,4 +2,15 @@ services:
   web:
     build: .
     ports:
-      - "3000:80"
+      - "3000:3000"
+    restart: unless-stopped
+    # The key is optional. Without it the app runs on the browser's own voice.
+    environment:
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_STT_MODEL: ${GROQ_STT_MODEL:-whisper-large-v3}
+      STT_PROVIDER_ORDER: ${STT_PROVIDER_ORDER:-sarvam,groq}
+      SARVAM_TTS_SPEAKER: ${SARVAM_TTS_SPEAKER:-shubh}
+      SARVAM_STT_MODEL: ${SARVAM_STT_MODEL:-saaras:v4}
+      SARVAM_STT_FALLBACK_MODEL: ${SARVAM_STT_FALLBACK_MODEL:-saaras:v3}
+      SARVAM_TTS_MODEL: ${SARVAM_TTS_MODEL:-bulbul:v3}

@@ -4,10 +4,24 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview --port 3000",
-    "test": "vitest run"
+    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/build-manifest.mjs && vite build",
+    "preview": "vite preview --port 4173",
+    "test": "vitest run",
+    "server": "node server/index.js",
+    "start": "node server/index.js",
+    "phrases": "node scripts/phrases.mjs",
+    "audio:sarvam": "node scripts/gen-audio-sarvam.mjs",
+    "audio:index": "node scripts/build-manifest.mjs",
+    "verify:sarvam": "node scripts/verify-sarvam.mjs",
+    "verify:sarvam:all": "node scripts/verify-sarvam.mjs --all",
+    "prompts:groq": "node scripts/gen-groq-prompts.mjs",
+    "verify:sarvam:mock": "node scripts/verify-sarvam.mjs --mock",
+    "compare:stt": "node scripts/compare-stt.mjs",
+    "compare:stt:mock": "node scripts/compare-stt.mjs --mock",
+    "dev:web": "vite",
+    "test:pure": "node scripts/run-pure-tests.mjs",
+    "benchmark:stt": "node scripts/benchmark-stt.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

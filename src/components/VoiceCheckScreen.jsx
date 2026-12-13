@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react';
 import { FULL_LANGUAGES, getLanguage } from '../config/languages.js';
 import { toDigits } from '../lib/parse.js';
 import {
+  clearSpeechTrace,
+  getSpeechTrace,
   getVoiceFor,
+  getVoiceEngines,
   isRecognitionSupported,
   isSecureContext,
   isSynthesisSupported,
@@ -11,7 +14,59 @@ import {
   stopListening,
   stopSpeaking,
 } from '../lib/speech.js';
+import { cloudStatus, getLastStt, getLastSttError, probeCloudVoice } from '../lib/cloudVoice.js';
 import MicButton from './MicButton.jsx';
+
+/** Which engine is really working, and which one answered last. Safe codes only: no keys, no provider text. */
+function EngineDiagnostics() {
+  const [info, setInfo] = useState(null);
+  const [test, setTest] = useState(null);
+  const refresh = async () => {
+    await probeCloudVoice();
+    try {
+      const r = await fetch('/api/voice/status', { cache: 'no-store' });
+      setInfo(await r.json());
+    } catch {
+      setInfo({ unreachable: true });
+    }
+  };
+  useEffect(() => { refresh(); }, []);
+  const runSelfTest = async () => {
+    setTest('…');
+    try {
+      const r = await fetch('/api/voice/selftest', { cache: 'no-store' });
+      const j = await r.json();
+      setTest(Object.entries(j.providers || {}).map(([k, v]) => `${k}: ${v.ok ? 'OK' : `FAILED (${v.error || 'error'})`}`).join('  |  ') || JSON.stringify(j));
+    } catch {
+      setTest('backend not reachable');
+    }
+  };
+  const last = getLastStt();
+  const err = getLastSttError();
+  const c = cloudStatus();
+  const row = (k, v) => (
+    <div className="flex justify-between gap-3 py-1"><dt className="text-stone-700">{k}</dt><dd className="text-right font-semibold text-stone-950">{v}</dd></div>
+  );
+  return (
+    <section className="space-y-2 rounded-2xl border-2 border-stone-300 bg-white p-4" data-testid="engine-diagnostics">
+      <h3 className="text-xl font-bold">Engines</h3>
+      <dl className="text-lg">
+        {row('Backend', !info ? '…' : info.unreachable ? 'NOT reachable (is npm run dev running?)' : 'reachable')}
+        {row('Sarvam key', info?.keys ? (info.keys.sarvam ? 'present' : 'missing') : '-')}
+        {row('Groq key', info?.keys ? (info.keys.groq ? 'present' : 'missing') : '-')}
+        {row('Listening via cloud', c.stt ? (c.paused ? 'paused after errors' : 'on') : 'off (browser voice)')}
+        {row('Speaking via cloud', c.tts ? 'on' : 'off (recorded clips / browser voice)')}
+        {row('Last transcript by', last ? `${last.provider} ${last.model}${last.fallbackUsed ? ' (backup)' : ''} · ${last.languageCode}` : 'none yet')}
+        {row('Last cloud error', err ? err.code : 'none')}
+      </dl>
+      <div className="flex gap-2">
+        <button type="button" onClick={refresh} className="min-h-[52px] flex-1 rounded-xl border-2 border-stone-600 bg-white px-3 text-lg font-bold">Refresh</button>
+        <button type="button" onClick={runSelfTest} className="min-h-[52px] flex-1 rounded-xl border-2 border-stone-600 bg-white px-3 text-lg font-bold">Test keys</button>
+      </div>
+      {test ? <p className="text-base text-stone-800" role="status">{test}</p> : null}
+    </section>
+  );
+}
 
 export default function VoiceCheckScreen({ lang, onBackHome }) {
   const [testCode, setTestCode] = useState(lang.status === 'full' ? lang.code : 'en');
@@ -20,10 +75,13 @@ export default function VoiceCheckScreen({ lang, onBackHome }) {
   const [interim, setInterim] = useState('');
   const [result, setResult] = useState(null);
   const [speakStatus, setSpeakStatus] = useState('');
+  const [traceLines, setTraceLines] = useState([]);
+  const [copied, setCopied] = useState(false);
 
   const secure = isSecureContext();
   const recSupported = isRecognitionSupported();
   const synthSupported = isSynthesisSupported();
+  const engines = getVoiceEngines();
   const activeTestLang = getLanguage(testCode);
 
   useEffect(() => {
@@ -56,7 +114,7 @@ export default function VoiceCheckScreen({ lang, onBackHome }) {
     );
   };
 
-  const handleListenTest = async () => {
+  const runListenTest = async (mode) => {
     if (listening) {
       stopListening();
       return;
@@ -64,12 +122,18 @@ export default function VoiceCheckScreen({ lang, onBackHome }) {
     stopSpeaking();
     setInterim('');
     setResult(null);
+    setCopied(false);
+    clearSpeechTrace();
     await new Promise((r) => setTimeout(r, 120));
 
     const out = await listen(activeTestLang.speechCode, {
+      mode,
+      // For the number test, a 10-digit number ends the test as soon as it is complete.
+      isComplete: mode === 'digits' ? (t) => toDigits(t, activeTestLang).length >= 10 : undefined,
       onInterim: (txt) => setInterim(txt),
       onListeningChange: (isOn) => setListening(isOn),
     });
+    setTraceLines(getSpeechTrace());
 
     setInterim('');
     setResult({
@@ -81,25 +145,22 @@ export default function VoiceCheckScreen({ lang, onBackHome }) {
     });
   };
 
-  const handleCopyReport = async () => {
-    const ua = typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown';
-    const lines = [
-      `Device: ${ua}`,
-      `Secure: ${secure}, Recognition: ${recSupported}, Synthesis: ${synthSupported}`,
-      '| Language | Code | Voice |',
-      '|---|---|---|',
-      ...FULL_LANGUAGES.map((item) => {
-        const v = voicesStatus[item.speechCode];
-        return `| ${item.englishName} | ${item.speechCode} | ${v || 'none'} |`;
-      }),
-    ];
+  const handleListenTest = () => runListenTest('short');
+  const handleNumberTest = () => runListenTest('digits');
+
+  const handleCopyTrace = async () => {
+    const text = [
+      `Device: ${typeof navigator !== 'undefined' ? navigator.userAgent : ''}`,
+      `Language: ${activeTestLang.speechCode}`,
+      `Result: ${result ? JSON.stringify(result) : '(none)'}`,
+      '--- mic log ---',
+      ...traceLines,
+    ].join('\n');
     try {
-      if (navigator?.clipboard?.writeText) {
-        await navigator.clipboard.writeText(lines.join('\n'));
-        setSpeakStatus('Device report copied.');
-      }
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
     } catch {
-      setSpeakStatus('Could not copy report.');
+      setCopied(false);
     }
   };
 
@@ -108,6 +169,7 @@ export default function VoiceCheckScreen({ lang, onBackHome }) {
   return (
     <div className="space-y-5">
       <h2 className="text-2xl font-extrabold text-stone-950">{vc.title}</h2>
+      <EngineDiagnostics />
 
       <section className="rounded-2xl border-2 border-stone-300 bg-white p-4 space-y-3">
         <p className="text-xl">
@@ -121,6 +183,12 @@ export default function VoiceCheckScreen({ lang, onBackHome }) {
         <p className="text-xl">
           <strong>{vc.synthesisSupport}:</strong>{' '}
           <span>{synthSupported ? vc.yesLabel : vc.noLabel}</span>
+        </p>
+        <p className="text-xl">
+          <strong>Voice engine:</strong>{' '}
+          <span>
+            listen = {engines.listen}, speak = {engines.speak}
+          </span>
         </p>
 
         <div className="border-t-2 border-stone-200 pt-3 space-y-2">
@@ -178,6 +246,15 @@ export default function VoiceCheckScreen({ lang, onBackHome }) {
           onClick={handleListenTest}
         />
 
+        <button
+          type="button"
+          onClick={handleNumberTest}
+          disabled={!secure || !recSupported || listening}
+          className="min-h-[56px] w-full rounded-xl border-2 border-stone-800 bg-stone-100 px-4 py-3 text-xl font-bold text-stone-950 hover:bg-stone-200 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {vc.numberTest}
+        </button>
+
         {interim ? (
           <p aria-live="polite" className="rounded-xl bg-stone-100 p-3 text-xl italic">
             {interim}
@@ -208,15 +285,23 @@ export default function VoiceCheckScreen({ lang, onBackHome }) {
             </p>
           </div>
         ) : null}
-      </section>
 
-      <button
-        type="button"
-        onClick={handleCopyReport}
-        className="min-h-[56px] w-full rounded-xl border border-[#1F7A4D] bg-[#FAFAF7] px-4 py-3 text-xl font-bold text-[#1F7A4D]"
-      >
-        Copy device report
-      </button>
+        {traceLines.length > 0 ? (
+          <div className="space-y-2 rounded-xl border-2 border-stone-300 bg-stone-50 p-3">
+            <p className="text-xl font-bold">{vc.micLog}</p>
+            <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words text-base leading-snug text-stone-900">
+              {traceLines.join('\n')}
+            </pre>
+            <button
+              type="button"
+              onClick={handleCopyTrace}
+              className="min-h-[56px] w-full rounded-xl border-2 border-stone-800 bg-white px-4 py-3 text-xl font-bold text-stone-950 hover:bg-stone-100"
+            >
+              {copied ? vc.copied : vc.copyLog}
+            </button>
+          </div>
+        ) : null}
+      </section>
 
       <button
         type="button"

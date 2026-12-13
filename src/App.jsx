@@ -2,14 +2,24 @@ import { useEffect, useReducer, useRef, useState } from 'react';
 import { getLanguage } from './config/languages.js';
 import { createInitialState, flowReducer } from './flow/flowReducer.js';
 import { loadSavedLanguage, saveLanguagePreference } from './lib/storage.js';
+import RecordScreen from './components/RecordScreen.jsx';
 import { speak, stopListening, stopSpeaking } from './lib/speech.js';
+import { prefetchCloudSpeech } from './lib/cloudVoice.js';
 import Banner from './components/Banner.jsx';
 import LanguageScreen from './components/LanguageScreen.jsx';
-import StartScreen from './components/StartScreen.jsx';
 import QuestionScreen from './components/QuestionScreen.jsx';
+import ModeScreen from './components/ModeScreen.jsx';
+import StoryScreen from './components/StoryScreen.jsx';
+import UnderstoodScreen from './components/UnderstoodScreen.jsx';
+import FieldScreen from './components/FieldScreen.jsx';
+import { cloudStatus, transcribeWav } from './lib/cloudVoice.js';
+import { drainOutbox, listClips } from './lib/outbox.js';
+import { flowStrings } from './config/flowStrings.js';
 import SummaryScreen from './components/SummaryScreen.jsx';
 import ReportsScreen from './components/ReportsScreen.jsx';
 import VoiceCheckScreen from './components/VoiceCheckScreen.jsx';
+import { useOnline } from './lib/useOnline.js';
+import { proofStrings } from './config/proofStrings.js';
 
 function getInitialHash() {
   if (typeof window === 'undefined') return '';
@@ -26,6 +36,31 @@ export default function App() {
   );
 
   const lang = getLanguage(state.languageCode);
+  const online = useOnline();
+
+  // When the internet (and the speech backend) is back, send recordings that were saved on the phone.
+  // Words are only added to the story when a real transcript comes back. Nothing is made up.
+  useEffect(() => {
+    if (!online) return undefined;
+    let stop = false;
+    const run = async () => {
+      if (stop || !cloudStatus().stt) return;
+      try {
+        await drainOutbox({
+          transcribe: (wav, code, hint) => transcribeWav(wav, code, { hint }),
+          onResult: (clip, heard) => dispatch({ type: 'CLIP_TRANSCRIBED', clipId: clip.id, text: heard.transcript, engine: heard.provider, model: heard.model }),
+        });
+      } catch {
+        // IndexedDB unavailable: nothing was queued, nothing to send.
+      }
+    };
+    run();
+    const timer = setInterval(run, 15000);
+    return () => {
+      stop = true;
+      clearInterval(timer);
+    };
+  }, [online]);
 
   useEffect(() => {
     const onHashChange = () => setHash(window.location.hash || '');
@@ -49,10 +84,12 @@ export default function App() {
   const handleSelectLanguage = (code) => {
     const chosen = getLanguage(code);
     saveLanguagePreference(chosen.code);
-    dispatch({ type: 'SELECT_LANGUAGE', languageCode: chosen.code });
+    dispatch({ type: 'SELECT_LANGUAGE', languageCode: chosen.code, nextStep: 'mode' });
     if (hash) navigateHash('');
     // User tap satisfies browser speech gesture requirement.
     greetingPromiseRef.current = speak(chosen.greeting, chosen.speechCode);
+    // Warm the cloud voice cache so the questions start without a wait.
+    prefetchCloudSpeech(Object.values(chosen.questions || {}), chosen.speechCode);
   };
 
   const handleTryDemo = () => {
@@ -86,7 +123,7 @@ export default function App() {
   const onLanguageScreen = state.step === 'language' && hash === '';
 
   return (
-    <div className="min-h-screen bg-stone-50 text-stone-950">
+    <div className="harvest-bg min-h-screen bg-stone-50 text-stone-950">
       <div className="mx-auto flex min-h-screen w-full max-w-md flex-col px-4 py-4">
         {!onLanguageScreen ? (
           <header className="mb-4 flex items-center justify-between gap-3 border-b-2 border-stone-200 pb-3">
@@ -113,14 +150,35 @@ export default function App() {
           <Banner tone="disclaimer">{lang.ui.disclaimer}</Banner>
         ) : null}
 
+        {!online ? (
+          <div className="mt-3 motion-card">
+            <Banner tone="warning" live>
+              📴 {proofStrings(lang.code).offlineNotice}
+            </Banner>
+          </div>
+        ) : null}
+
+        {state.story.reviewReady && state.step !== 'story' ? (
+          <div className="mt-3">
+            <Banner tone="warning" live>
+              {flowStrings(lang.code).pendingTitle}: ✓
+              <button type="button" onClick={() => dispatch({ type: 'REVIEW_STORY' })} className="ml-3 min-h-[48px] rounded-lg border-2 border-stone-800 bg-white px-3 font-bold">
+                {flowStrings(lang.code).addMore}
+              </button>
+            </Banner>
+          </div>
+        ) : null}
+
         {state.isDemo && hash === '' && state.step === 'summary' ? (
           <div className="mt-3">
             <Banner tone="demo">{lang.ui.demoBanner}</Banner>
           </div>
         ) : null}
 
-        <main className="mt-4 flex-1">
-          {hash === '#/check' ? (
+        <main key={hash || state.step} className="app-screen mt-4 flex-1">
+          {hash === '#/record' ? (
+            <RecordScreen />
+          ) : hash === '#/check' ? (
             <VoiceCheckScreen lang={lang} onBackHome={() => navigateHash('')} />
           ) : hash === '#/reports' ? (
             <ReportsScreen
@@ -135,17 +193,20 @@ export default function App() {
               onTryDemo={handleTryDemo}
               onNavigateHash={navigateHash}
             />
-          ) : state.step === 'start' ? (
-            <StartScreen
-              lang={lang}
-              onStart={() => dispatch({ type: 'START_SESSION' })}
-              onBack={() => dispatch({ type: 'RESET', languageCode: state.languageCode })}
-            />
+          ) : state.step === 'mode' ? (
+            <ModeScreen lang={lang} dispatch={dispatch} />
+          ) : state.step === 'story' ? (
+            <StoryScreen state={state} lang={lang} dispatch={dispatch} />
+          ) : state.step === 'understood' ? (
+            <UnderstoodScreen state={state} lang={lang} dispatch={dispatch} />
+          ) : state.step === 'field' ? (
+            <FieldScreen state={state} lang={lang} dispatch={dispatch} />
           ) : state.step === 'question' ? (
             <QuestionScreen
               state={state}
               lang={lang}
               dispatch={dispatch}
+              greetingPromiseRef={greetingPromiseRef}
             />
           ) : (
             <SummaryScreen
